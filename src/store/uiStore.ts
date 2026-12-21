@@ -1,7 +1,13 @@
 import { create } from 'zustand';
 import type { Behavior } from '../model/schema';
 
-export type Dialog = 'prompt' | 'ai' | 'check';
+export type Dialog = 'prompt' | 'ai' | 'check' | 'build' | 'whatsNew';
+export type MobileSheet = 'pages' | 'layers' | 'edit' | 'more';
+
+export interface BuildResult {
+  html: string;
+  model: string;
+}
 
 interface UiState {
   dialog: Dialog | null;
@@ -10,12 +16,18 @@ interface UiState {
   previewing: boolean;
   previewRun: number;
   behaviorClipboard: Behavior | null;
+  touring: boolean;
+  sheet: MobileSheet | null;
+  build: BuildResult | null;
   open: (dialog: Dialog) => void;
   openAiSetup: () => void;
   close: () => void;
   setPreviewing: (previewing: boolean) => void;
   replayPreview: () => void;
   copyBehavior: (behavior: Behavior) => void;
+  setTouring: (touring: boolean) => void;
+  setSheet: (sheet: MobileSheet | null) => void;
+  setBuild: (build: BuildResult) => void;
 }
 
 export const useUi = create<UiState>((set, get) => ({
@@ -24,10 +36,16 @@ export const useUi = create<UiState>((set, get) => ({
   previewing: false,
   previewRun: 0,
   behaviorClipboard: null,
-  open: (dialog) => set({ dialog, returnTo: null }),
+  touring: false,
+  sheet: null,
+  build: null,
+  open: (dialog) => set({ dialog, returnTo: null, sheet: null }),
   openAiSetup: () => set({ returnTo: get().dialog, dialog: 'ai' }),
   close: () => set({ dialog: get().returnTo, returnTo: null }),
   setPreviewing: (previewing) => set({ previewing, previewRun: get().previewRun + 1 }),
   replayPreview: () => set({ previewRun: get().previewRun + 1 }),
   copyBehavior: (behavior) => set({ behaviorClipboard: structuredClone(behavior) }),
+  setTouring: (touring) => set({ touring, sheet: null }),
+  setSheet: (sheet) => set({ sheet }),
+  setBuild: (build) => set({ build }),
 }));

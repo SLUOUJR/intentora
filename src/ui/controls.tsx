@@ -201,7 +201,7 @@ export function IconButton({
       disabled={disabled}
       data-testid={testId}
       onClick={onClick}
-      className={`grid size-9 place-items-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
+      className={`grid size-9 shrink-0 place-items-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
         active ? 'bg-ink-100 text-ink-950' : 'text-ink-300 hover:bg-ink-700 hover:text-ink-100'
       }`}
     >

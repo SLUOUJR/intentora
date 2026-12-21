@@ -3,7 +3,7 @@ import { elementLabel } from '../prompt/describe';
 import { findPage, useEditor } from '../store/projectStore';
 import { icons } from './icons';
 
-function PagesPanel() {
+export function PagesPanel() {
   const t = useT();
   const pages = useEditor((state) => state.project.pages);
   const activePageId = useEditor((state) => state.activePageId);
@@ -50,7 +50,7 @@ function PagesPanel() {
   );
 }
 
-function LayersPanel() {
+export function LayersPanel() {
   const t = useT();
   const project = useEditor((state) => state.project);
   const activePageId = useEditor((state) => state.activePageId);
@@ -110,8 +110,12 @@ function LayersPanel() {
 export function Sidebar() {
   return (
     <aside className="flex w-64 shrink-0 flex-col border-e border-ink-800 bg-ink-900">
-      <PagesPanel />
-      <LayersPanel />
+      <div data-tour="pages">
+        <PagesPanel />
+      </div>
+      <div data-tour="layers" className="flex min-h-0 flex-1 flex-col">
+        <LayersPanel />
+      </div>
     </aside>
   );
 }

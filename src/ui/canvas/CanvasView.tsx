@@ -8,6 +8,7 @@ import { findPage, useEditor } from '../../store/projectStore';
 import { IconButton } from '../controls';
 import { icons } from '../icons';
 import { useUi } from '../../store/uiStore';
+import { useCompactLayout } from '../useCompactLayout';
 import { ElementNode, type PreviewState } from './ElementNode';
 
 const TOAST_MS = 2200;
@@ -17,8 +18,11 @@ function prefersReducedMotion(): boolean {
 }
 
 const ARTBOARD_MARGIN = 48;
-// Leaves room for the floating toolbar above the artboard.
+// Leaves room for the floating toolbar: above the artboard on desktop, below it
+// on phones.
 const ARTBOARD_TOP = 88;
+const COMPACT_ARTBOARD_TOP = 24;
+const COMPACT_ARTBOARD_BOTTOM = 112;
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
 const DRAG_THRESHOLD = 4;
@@ -33,6 +37,24 @@ const DEFAULT_SIZE: Record<ShapeKind, { width: number; height: number }> = {
 interface Point {
   x: number;
   y: number;
+}
+
+type TouchGesture =
+  | { kind: 'pan'; pointer: Point; scroll: Point }
+  | { kind: 'pinch'; distance: number; anchor: Point; zoom: number };
+
+function touchPoints(event: TouchEvent, container: HTMLElement): [Point, Point] | null {
+  const [first, second] = [event.touches.item(0), event.touches.item(1)];
+  if (!first || !second) return null;
+  const box = container.getBoundingClientRect();
+  return [
+    { x: first.clientX - box.left, y: first.clientY - box.top },
+    { x: second.clientX - box.left, y: second.clientY - box.top },
+  ];
+}
+
+function isTouch(event: MouseEvent | TouchEvent): event is TouchEvent {
+  return 'touches' in event;
 }
 
 function normalize(start: Point, end: Point): Frame {
@@ -70,11 +92,15 @@ export function CanvasView() {
   const selectedIds = useEditor((state) => state.selectedIds);
   const { select, addElement, moveElements, setFrame } = useEditor.getState();
   const page = findPage(project, activePageId);
+  const compact = useCompactLayout();
+  const artboardTop = compact ? COMPACT_ARTBOARD_TOP : ARTBOARD_TOP;
+  const artboardBottom = compact ? COMPACT_ARTBOARD_BOTTOM : ARTBOARD_MARGIN;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const nodesRef = useRef(new Map<string, Konva.Group>());
   const dragOriginRef = useRef<Map<string, Point> | null>(null);
+  const gestureRef = useRef<TouchGesture | null>(null);
 
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(1);
@@ -94,7 +120,8 @@ export function CanvasView() {
     return () => observer.disconnect();
   }, []);
 
-  const fitZoom = () => Math.min(1, Math.max(MIN_ZOOM, (size.width - ARTBOARD_MARGIN * 2) / artboardWidth));
+  const margin = compact ? ARTBOARD_MARGIN / 3 : ARTBOARD_MARGIN;
+  const fitZoom = () => Math.min(1, Math.max(MIN_ZOOM, (size.width - margin * 2) / artboardWidth));
 
   const hasSize = size.width > 0;
   // Refit only when the artboard changes, not on every resize, so manual zoom sticks.
@@ -108,16 +135,16 @@ export function CanvasView() {
 
   const contentWidth = artboardWidth * zoom;
   const offset: Point = {
-    x: contentWidth + ARTBOARD_MARGIN * 2 <= size.width ? (size.width - contentWidth) / 2 : ARTBOARD_MARGIN - scroll.x,
-    y: ARTBOARD_TOP - scroll.y,
+    x: contentWidth + margin * 2 <= size.width ? (size.width - contentWidth) / 2 : margin - scroll.x,
+    y: artboardTop - scroll.y,
   };
 
   const clampScroll = useCallback(
     (next: Point, nextZoom = zoom): Point => ({
-      x: Math.min(Math.max(0, next.x), Math.max(0, artboardWidth * nextZoom + ARTBOARD_MARGIN * 2 - size.width)),
-      y: Math.min(Math.max(0, next.y), Math.max(0, artboardHeight * nextZoom + ARTBOARD_TOP + ARTBOARD_MARGIN - size.height)),
+      x: Math.min(Math.max(0, next.x), Math.max(0, artboardWidth * nextZoom + margin * 2 - size.width)),
+      y: Math.min(Math.max(0, next.y), Math.max(0, artboardHeight * nextZoom + artboardTop + artboardBottom - size.height)),
     }),
-    [zoom, artboardWidth, artboardHeight, size.width, size.height],
+    [zoom, artboardWidth, artboardHeight, size.width, size.height, margin, artboardTop, artboardBottom],
   );
 
   const applyZoom = (nextZoom: number) => {
@@ -165,9 +192,55 @@ export function CanvasView() {
     return { x: (pointer.x - offset.x) / zoom, y: (pointer.y - offset.y) / zoom };
   };
 
+  // Two fingers always zoom and pan; one finger on the empty canvas pans, since
+  // a touch marquee would fight with scrolling.
+  const startPinch = (event: TouchEvent): boolean => {
+    const container = containerRef.current;
+    const points = container ? touchPoints(event, container) : null;
+    if (!points) return false;
+    const [a, b] = points;
+    const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    for (const node of nodesRef.current.values()) if (node.isDragging()) node.stopDrag();
+    setDraft(null);
+    gestureRef.current = {
+      kind: 'pinch',
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      anchor: { x: (middle.x - offset.x) / zoom, y: (middle.y - offset.y) / zoom },
+      zoom,
+    };
+    return true;
+  };
+
+  const moveGesture = (event: TouchEvent): boolean => {
+    const gesture = gestureRef.current;
+    const container = containerRef.current;
+    if (!gesture || !container) return false;
+    event.preventDefault();
+    if (gesture.kind === 'pan') {
+      const touch = event.touches.item(0);
+      if (!touch) return true;
+      const box = container.getBoundingClientRect();
+      const dx = touch.clientX - box.left - gesture.pointer.x;
+      const dy = touch.clientY - box.top - gesture.pointer.y;
+      setScroll(clampScroll({ x: gesture.scroll.x - dx, y: gesture.scroll.y - dy }));
+      return true;
+    }
+    const points = touchPoints(event, container);
+    if (!points) return true;
+    const [a, b] = points;
+    const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, gesture.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / gesture.distance)));
+    // Keep the artboard point that started under the fingers under them.
+    const next = { x: margin - (middle.x - gesture.anchor.x * nextZoom), y: artboardTop - (middle.y - gesture.anchor.y * nextZoom) };
+    setZoom(nextZoom);
+    setScroll(clampScroll(next, nextZoom));
+    return true;
+  };
+
   const handleStagePointerDown = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     const stage = event.target.getStage();
     if (!stage) return;
+    if (isTouch(event.evt) && event.evt.touches.length >= 2 && startPinch(event.evt)) return;
     const point = toArtboard(stage);
     if (!point || previewing) return;
     if (tool !== 'select') {
@@ -175,6 +248,12 @@ export function CanvasView() {
       return;
     }
     const clickedBackground = event.target === stage || event.target.name() === 'artboard';
+    if (clickedBackground && isTouch(event.evt)) {
+      const pointer = stage.getPointerPosition();
+      select([]);
+      if (pointer) gestureRef.current = { kind: 'pan', pointer, scroll };
+      return;
+    }
     if (clickedBackground) {
       setDraft({ start: point, end: point, mode: 'marquee' });
       const additive = 'shiftKey' in event.evt && event.evt.shiftKey;
@@ -183,6 +262,7 @@ export function CanvasView() {
   };
 
   const handleStagePointerMove = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    if (isTouch(event.evt) && moveGesture(event.evt)) return;
     if (!draft) return;
     const stage = event.target.getStage();
     const point = stage ? toArtboard(stage) : null;
@@ -190,6 +270,10 @@ export function CanvasView() {
   };
 
   const handleStagePointerUp = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    if (gestureRef.current) {
+      if (!isTouch(event.evt) || event.evt.touches.length === 0) gestureRef.current = null;
+      return;
+    }
     if (!draft) return;
     setDraft(null);
     if (draft.mode === 'draw' && tool !== 'select') {
@@ -210,6 +294,8 @@ export function CanvasView() {
 
   const handleElementPointerDown = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>, id: string) => {
     if (tool !== 'select' || previewing) return;
+    // A second finger belongs to the pinch gesture, not to the element under it.
+    if (isTouch(event.evt) && event.evt.touches.length >= 2) return;
     event.cancelBubble = true;
     const additive = 'shiftKey' in event.evt && event.evt.shiftKey;
     if (additive) {
@@ -222,6 +308,11 @@ export function CanvasView() {
   // Dragging one selected element moves the whole selection; the store is only
   // updated on drop so a drag is a single undo step.
   const handleDragStart = (id: string) => {
+    // The first finger of a pinch can land on an element; the pinch wins.
+    if (gestureRef.current?.kind === 'pinch') {
+      nodesRef.current.get(id)?.stopDrag();
+      return;
+    }
     const ids = useEditor.getState().selectedIds.includes(id) ? useEditor.getState().selectedIds : [id];
     const origins = new Map<string, Point>();
     for (const elementId of ids) {
@@ -245,7 +336,11 @@ export function CanvasView() {
     const origins = dragOriginRef.current;
     const origin = origins?.get(id);
     dragOriginRef.current = null;
-    if (!origins || !origin) return;
+    if (!origins || !origin) {
+      const frame = page.elements.find((element) => element.id === id)?.frames[viewport];
+      if (frame) nodesRef.current.get(id)?.position({ x: frame.x, y: frame.y });
+      return;
+    }
     moveElements([...origins.keys()], x - origin.x, y - origin.y);
   };
 
@@ -288,7 +383,7 @@ export function CanvasView() {
   return (
     <div
       ref={containerRef}
-      className={`relative h-full w-full overflow-hidden bg-ink-950 [background-image:radial-gradient(var(--color-ink-800)_1px,transparent_1px)] [background-size:20px_20px] ${tool === 'select' ? '' : 'cursor-crosshair'}`}
+      className={`relative h-full w-full touch-none overflow-hidden bg-ink-950 [background-image:radial-gradient(var(--color-ink-800)_1px,transparent_1px)] [background-size:20px_20px] ${tool === 'select' ? '' : 'cursor-crosshair'}`}
       data-testid="canvas"
       aria-label={t('tools.label')}
     >
@@ -367,7 +462,7 @@ export function CanvasView() {
       )}
 
       {previewing && (
-        <p className="pointer-events-none absolute start-4 bottom-4 rounded-lg border border-signal/30 bg-ink-900/90 px-3 py-2 text-xs text-ink-200 backdrop-blur">
+        <p className="pointer-events-none absolute start-4 bottom-4 rounded-lg max-md:hidden border border-signal/30 bg-ink-900/90 px-3 py-2 text-xs text-ink-200 backdrop-blur">
           {t('preview.hint')}
         </p>
       )}
@@ -381,16 +476,20 @@ export function CanvasView() {
         <p className="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm text-ink-400">{t('canvas.empty')}</p>
       )}
 
-      <div className="absolute end-4 bottom-4 flex items-center gap-1 rounded-xl border border-ink-700 bg-ink-850/90 p-1 backdrop-blur">
-        <IconButton label={t('tools.zoomOut')} onClick={() => applyZoom(zoom / 1.2)}>
-          {icons.zoomOut}
-        </IconButton>
+      <div className="absolute end-4 bottom-4 flex items-center gap-1 rounded-xl border border-ink-700 bg-ink-850/90 p-1 backdrop-blur max-md:end-3 max-md:top-3 max-md:bottom-auto">
+        <span className="contents max-md:hidden">
+          <IconButton label={t('tools.zoomOut')} onClick={() => applyZoom(zoom / 1.2)}>
+            {icons.zoomOut}
+          </IconButton>
+        </span>
         <span dir="ltr" className="w-12 text-center text-xs text-ink-300 tabular-nums">
           {Math.round(zoom * 100)}%
         </span>
-        <IconButton label={t('tools.zoomIn')} onClick={() => applyZoom(zoom * 1.2)}>
-          {icons.zoomIn}
-        </IconButton>
+        <span className="contents max-md:hidden">
+          <IconButton label={t('tools.zoomIn')} onClick={() => applyZoom(zoom * 1.2)}>
+            {icons.zoomIn}
+          </IconButton>
+        </span>
         <IconButton
           label={t('tools.zoomFit')}
           onClick={() => {

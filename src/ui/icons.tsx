@@ -208,4 +208,41 @@ export const icons = {
       <path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6A17 17 0 002 12s3.5 7 10 7a10 10 0 005.4-1.6" />
     </Icon>
   ),
+  hammer: (
+    <Icon>
+      <path d="M11.5 7.5l4-4 5 5-4 4z" />
+      <path d="M14 10L4.5 19.5" />
+    </Icon>
+  ),
+  menu: (
+    <Icon>
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+    </Icon>
+  ),
+  help: (
+    <Icon>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9a2.5 2.5 0 014.9.7c0 1.7-2.4 2.1-2.4 3.8M12 17h.01" />
+    </Icon>
+  ),
+  layers: (
+    <Icon>
+      <path d="M12 3l9 5-9 5-9-5z" />
+      <path d="M3 13l9 5 9-5" />
+    </Icon>
+  ),
+  pencil: (
+    <Icon>
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="M13 7l4 4" />
+    </Icon>
+  ),
+  gift: (
+    <Icon>
+      <rect x="3" y="8" width="18" height="4" rx="1" />
+      <path d="M5 12v8h14v-8M12 8v12M12 8c-2-4-6-3-5 0M12 8c2-4 6-3 5 0" />
+    </Icon>
+  ),
 };

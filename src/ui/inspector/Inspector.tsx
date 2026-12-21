@@ -7,7 +7,7 @@ import { PagePanel, ProjectPanel } from './ProjectPanel';
 
 type Tab = 'element' | 'behavior';
 
-export function Inspector() {
+export function InspectorContent() {
   const t = useT();
   const [tab, setTab] = useState<Tab>('element');
   const selectedIds = useEditor((state) => state.selectedIds);
@@ -16,7 +16,7 @@ export function Inspector() {
   );
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-s border-ink-800 bg-ink-900" aria-label={t('inspector.element')}>
+    <>
       {element ? (
         <>
           <div role="tablist" className="flex gap-1 border-b border-ink-800 p-2">
@@ -49,6 +49,15 @@ export function Inspector() {
           <ProjectPanel />
         </div>
       )}
+    </>
+  );
+}
+
+export function Inspector() {
+  const t = useT();
+  return (
+    <aside className="flex w-80 shrink-0 flex-col border-s border-ink-800 bg-ink-900" aria-label={t('inspector.element')} data-tour="inspector">
+      <InspectorContent />
     </aside>
   );
 }
