@@ -22,15 +22,34 @@ Sketch-to-code tools turn a static picture into markup, but the behavior gets lo
 - **Prompts tailored per tool**: Claude Code, Cursor, v0 and Lovable each get a structure that suits how they work.
 - **Design tokens**: a project palette, fonts and radius, applied on the canvas and emitted as CSS variables in the prompt.
 - **Arabic and RTL first**: the interface switches between English and Arabic, and the prompt states language and direction explicitly, including how to mirror layout and motion.
+- **Live behavior preview**: press `P` to play the page. Delayed and scroll-triggered elements enter with their real timing and motion, hover effects react, click feedback plays, and navigation buttons move to their target page.
+- **Spec check**: a health score and a list of gaps the builder would otherwise guess at: buttons with no action, missing targets, insecure links, missing empty/error states, WCAG text contrast, off-canvas elements, mobile tap targets under 44px, and pages nothing links to. Each item jumps to the element.
+- **Behavior patterns**: start an element from a proven pattern (primary call to action, sticky navigation, delayed promo, reveal on scroll, loaded list, form field, modal trigger), or copy one element's behavior onto another.
+- **Navigation flow**: page-to-page links become a Mermaid flowchart inside the prompt.
+- **Optional AI, any provider**: bring your own key to refine the prompt for the chosen tool, get a UX review of a page, or have a model suggest behavior for an element. Works with OpenAI, Anthropic, Google Gemini, OpenRouter, OpenCode Zen, Groq, Mistral, DeepSeek, xAI, local Ollama or LM Studio, and any OpenAI-compatible endpoint. Everything else works without AI.
 - **Local-first**: no account and no server. Projects are saved in your browser (IndexedDB) and can be exported and imported as JSON files.
 
 ![Behavior panel](docs/screenshots/behavior.png)
+
+![Spec check](docs/screenshots/spec-check.png)
 
 ## What the prompt contains
 
 For the whole project: language and direction rules, stack and workflow guidance for the chosen tool, design tokens as CSS variables, and a site map. For each page: its purpose, the structure from top to bottom (elements drawn inside others are nested), every element's content, style and behavior, the differences between desktop and mobile, navigation, and accessibility requirements. It ends with an acceptance checklist the builder can verify item by item.
 
 ![Generated prompt](docs/screenshots/prompt.png)
+
+## AI and your keys
+
+AI features are off until you open **AI** in the top bar and choose a provider, model and key.
+
+- Requests go directly from your browser to the provider you choose; there is no Intentora server in between.
+- By default the key lives in this tab's session storage and is cleared when the tab closes. Tick *Remember the key on this device* to keep it in local storage instead. **Forget key** removes it.
+- Keys are never written into project files or exports.
+- Only `https://` endpoints are accepted, plus `http://localhost` for local models. For Ollama, allow the app's origin with `OLLAMA_ORIGINS`.
+- Model replies are treated as untrusted text: behavior suggestions and reviews are validated against a schema before they are used.
+
+![AI settings](docs/screenshots/ai-settings.png)
 
 ## Getting started
 
@@ -55,11 +74,13 @@ On Windows, use `start.cmd` and `stop.cmd`, or run `npm ci` and `npm run dev` di
 | Select all, delete | `Ctrl+A`, `Delete` |
 | Nudge | Arrow keys (`Shift` for 10px) |
 | Zoom | `Ctrl` + scroll |
+| Preview behavior | `P` (`Esc` to exit) |
 
 ## Development
 
 ```bash
 npm run dev        # dev server
+npm run lint       # ESLint (strict, type-aware)
 npm run typecheck  # TypeScript
 npm test           # unit tests (Vitest)
 npm run test:e2e   # end-to-end flow: sketch, add behavior, generate (Playwright)
@@ -70,7 +91,6 @@ Stack: Vite, React, TypeScript, Konva, Zustand, Dexie, zod and Tailwind CSS. See
 
 ## Roadmap
 
-- Optional AI refinement of the prompt with a key the user supplies (never stored on a server)
 - Reusable components across pages
 - Figma import
 - Real-time collaboration

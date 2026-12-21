@@ -6,6 +6,7 @@ Thanks for helping. Intentora is small on purpose, so every change should make t
 
 - Report a bug or a confusing interaction with steps to reproduce.
 - Improve a prompt profile with evidence: a sketch, the prompt it produced, and what the target tool built.
+- Add an AI provider preset (one entry in `src/ai/providers.ts`) and verify it from the AI dialog with *Test connection*.
 - Add or improve a translation (see "Adding a language" in [INSTRUCTIONS.md](INSTRUCTIONS.md)).
 - Pick an issue labelled `good first issue`.
 
@@ -16,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Run `npm run typecheck`, `npm test` and `npm run build` before you push. If you change canvas or inspector behavior, also run `npm run test:e2e`.
+Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before you push. If you change canvas or inspector behavior, also run `npm run test:e2e`.
 
 ## Pull requests
 
