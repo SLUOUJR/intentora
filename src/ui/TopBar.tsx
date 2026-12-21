@@ -124,7 +124,7 @@ export function TopBar({ saveStatus }: { saveStatus: SaveStatus }) {
   return (
     <header className="relative flex h-14 shrink-0 items-center gap-3 border-b border-ink-800 bg-ink-900 px-4">
       <div className="flex min-w-0 items-center gap-3">
-        <img src="/favicon.svg" alt="" className="size-7" />
+        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-7" />
         <div className="min-w-0">
           <p className="text-sm leading-tight font-semibold tracking-tight">Intentora</p>
           <p className="truncate text-xs leading-tight text-ink-400" dir="auto">
