@@ -6,6 +6,9 @@ import { useAutosave } from './persistence/useAutosave';
 import { useEditor } from './store/projectStore';
 import { CanvasView } from './ui/canvas/CanvasView';
 import { Inspector } from './ui/inspector/Inspector';
+import { useUi } from './store/uiStore';
+import { AiSettingsDialog } from './ui/AiSettingsDialog';
+import { CheckDialog } from './ui/CheckDialog';
 import { PromptDialog } from './ui/PromptDialog';
 import { Sidebar } from './ui/Sidebar';
 import { Toolbar } from './ui/Toolbar';
@@ -14,13 +17,14 @@ import { useShortcuts } from './ui/useShortcuts';
 
 export function App() {
   const [ready, setReady] = useState(false);
-  const [promptOpen, setPromptOpen] = useState(false);
+  const dialog = useUi((state) => state.dialog);
+  const closeDialog = useUi((state) => state.close);
   useDocumentLocale();
   const saveStatus = useAutosave(ready);
   useShortcuts(ready);
 
   useEffect(() => {
-    loadCurrentProject()
+    void loadCurrentProject()
       .catch((error: unknown) => {
         console.error('Could not read the saved project', error);
         return null;
@@ -35,7 +39,7 @@ export function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <TopBar saveStatus={saveStatus} onGenerate={() => setPromptOpen(true)} />
+      <TopBar saveStatus={saveStatus} />
       <div className="flex min-h-0 flex-1">
         <Sidebar />
         <main className="relative min-w-0 flex-1">
@@ -44,7 +48,9 @@ export function App() {
         </main>
         <Inspector />
       </div>
-      {promptOpen && <PromptDialog onClose={() => setPromptOpen(false)} />}
+      {dialog === 'prompt' && <PromptDialog onClose={closeDialog} />}
+      {dialog === 'check' && <CheckDialog onClose={closeDialog} />}
+      {dialog === 'ai' && <AiSettingsDialog onClose={closeDialog} />}
     </div>
   );
 }

@@ -85,7 +85,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
   return {
     project: initial,
-    activePageId: initial.pages[0]!.id,
+    activePageId: findPage(initial, '').id,
     viewport: 'desktop',
     tool: 'select',
     selectedIds: [],
@@ -93,7 +93,7 @@ export const useEditor = create<EditorState>((set, get) => {
     history: emptyHistory(),
 
     loadProject: (project) =>
-      set({ project, activePageId: project.pages[0]!.id, selectedIds: [], history: emptyHistory(), dismissedSuggestions: [] }),
+      set({ project, activePageId: findPage(project, '').id, selectedIds: [], history: emptyHistory(), dismissedSuggestions: [] }),
 
     resetProject: () => get().loadProject(createProject('Untitled project')),
 
@@ -279,7 +279,7 @@ export const useEditor = create<EditorState>((set, get) => {
         }
       });
       const { project, activePageId } = get();
-      if (activePageId === pageId) set({ activePageId: project.pages[0]!.id, selectedIds: [] });
+      if (activePageId === pageId) set({ activePageId: findPage(project, '').id, selectedIds: [] });
     },
   };
 });

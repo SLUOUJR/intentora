@@ -42,10 +42,10 @@ export const CLICK_ACTIONS = ['none', 'navigate', 'openModal', 'toggle', 'submit
 export const CLICK_EFFECTS = ['none', 'ripple', 'press', 'pulse'] as const;
 
 export const frameSchema = z.object({
-  x: z.number().finite(),
-  y: z.number().finite(),
-  width: z.number().finite().min(0).max(20_000),
-  height: z.number().finite().min(0).max(20_000),
+  x: z.number(),
+  y: z.number(),
+  width: z.number().min(0).max(20_000),
+  height: z.number().min(0).max(20_000),
 });
 
 export const behaviorSchema = z.object({

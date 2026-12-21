@@ -36,6 +36,7 @@ export function TextInput({
   maxLength = 200,
   dir,
   inputId,
+  list,
 }: {
   label: string;
   value: string;
@@ -45,6 +46,7 @@ export function TextInput({
   maxLength?: number;
   dir?: 'ltr' | 'rtl' | 'auto';
   inputId?: string;
+  list?: string;
 }) {
   return (
     <Field label={label}>
@@ -67,6 +69,7 @@ export function TextInput({
             placeholder={placeholder}
             maxLength={maxLength}
             dir={dir ?? 'auto'}
+            list={list}
             onChange={(event) => onChange(event.target.value)}
           />
         )
@@ -213,12 +216,14 @@ export function Button({
   variant = 'ghost',
   testId,
   type = 'button',
+  disabled = false,
 }: {
   children: ReactNode;
   onClick?: () => void;
   variant?: 'primary' | 'ghost' | 'outline';
   testId?: string;
   type?: 'button' | 'submit';
+  disabled?: boolean;
 }) {
   const styles = {
     primary: 'bg-ink-100 text-ink-950 hover:bg-white',
@@ -230,7 +235,8 @@ export function Button({
       type={type}
       data-testid={testId}
       onClick={onClick}
-      className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors ${styles[variant]}`}
+      disabled={disabled}
+      className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${styles[variant]}`}
     >
       {children}
     </button>

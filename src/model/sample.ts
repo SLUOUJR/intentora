@@ -34,7 +34,8 @@ export function createSampleProject(): Project {
   project.description = 'Landing site for a specialty coffee roaster that sells beans online and runs two cafés.';
   const { colors } = project.tokens;
 
-  const home = project.pages[0]!;
+  const [home] = project.pages;
+  if (!home) throw new Error('A new project always has a home page');
   home.purpose = 'Convince first-time visitors to browse the menu or order beans.';
   home.canvasHeight = { desktop: 1300, mobile: 1900 };
 
