@@ -11,7 +11,18 @@ import {
 } from './schema';
 
 export function createId(): string {
-  return crypto.randomUUID();
+  // randomUUID exists only in secure contexts; plain http on a LAN or tailnet address has just getRandomValues.
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  // Set the RFC 4122 version 4 and variant bits.
+  const hex = Array.from(bytes, (b, i) => {
+    if (i === 6) return (b & 0x0f) | 0x40;
+    if (i === 8) return (b & 0x3f) | 0x80;
+    return b;
+  })
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export function defaultBehavior(): Behavior {

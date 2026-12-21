@@ -4,7 +4,12 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    // Lets `tailscale serve` share the dev server across a private tailnet (e.g. to test on a phone).
+    allowedHosts: ['.ts.net'],
+  },
   build: {
     rolldownOptions: {
       output: {
