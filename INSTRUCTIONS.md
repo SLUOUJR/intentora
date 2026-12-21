@@ -41,6 +41,13 @@ Konva (MIT) was chosen over the tldraw SDK because tldraw requires a license key
 - No SDKs: `src/ai/client.ts` uses `fetch` with a timeout, cancellation, `credentials: 'omit'` and no referrer.
 - Keys live in `sessionStorage` (default) or `localStorage` when the user opts in, under `intentora.ai.key`, separate from project data. Never log a key, put it in a URL, or include it in an error message.
 - Treat model output as untrusted: parse structured replies with zod (`src/ai/tasks.ts`) and render text through React only.
+- Built sites (`buildSite`) are previewed only through `sandboxDocument` (`src/ui/sandbox.ts`) in an iframe with `sandbox="allow-scripts"` and no `allow-same-origin`. The injected policy comes first in the document and blocks all network access. A `srcdoc` frame also inherits the host page's CSP, so under the strict policy in `public/_headers` the preview's own scripts are blocked; the HTML and CSS still render and the downloaded file runs normally.
+
+## Layout and onboarding
+
+- `useCompactLayout()` (max-width 767px) switches to the phone shell: `MobileNav` and `Sheet` replace the side panels, and the toolbar moves to the bottom. Panel content (`PagesPanel`, `LayersPanel`, `InspectorContent`) is shared between both layouts.
+- Tour targets are `data-tour` attributes; steps whose target is not rendered are skipped. Onboarding flags live in `src/ui/onboarding/flags.ts`. End-to-end tests start through `resetApp` in `e2e/support.ts`, which marks onboarding as seen unless the test is about it.
+- The version shown in the UI comes from `package.json` through `__APP_VERSION__`. Every release adds a `CHANGELOG.md` entry and updates the What's new highlights.
 
 ## Adding a language
 

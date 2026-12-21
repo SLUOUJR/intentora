@@ -27,11 +27,22 @@ Sketch-to-code tools turn a static picture into markup, but the behavior gets lo
 - **Behavior patterns**: start an element from a proven pattern (primary call to action, sticky navigation, delayed promo, reveal on scroll, loaded list, form field, modal trigger), or copy one element's behavior onto another.
 - **Navigation flow**: page-to-page links become a Mermaid flowchart inside the prompt.
 - **Optional AI, any provider**: bring your own key to refine the prompt for the chosen tool, get a UX review of a page, or have a model suggest behavior for an element. Works with OpenAI, Anthropic, Google Gemini, OpenRouter, OpenCode Zen, Groq, Mistral, DeepSeek, xAI, local Ollama or LM Studio, and any OpenAI-compatible endpoint. Everything else works without AI.
+- **Build with AI**: turn the whole design into one complete HTML file, every page and behavior included, with a live preview, copy and download. The preview runs in a sandboxed frame with no network access.
+- **Works on phones**: under 768px the editor switches to a phone layout with a full-screen canvas, tools at the bottom, slide-up panels for pages, layers and the inspector, and pinch to zoom.
+- **Guided tour**: on first visit, callouts with arrows point at each part of the editor. Replay it any time from the help button or *Guide*.
 - **Local-first**: no account and no server. Projects are saved in your browser (IndexedDB) and can be exported and imported as JSON files.
 
 ![Behavior panel](docs/screenshots/behavior.png)
 
 ![Spec check](docs/screenshots/spec-check.png)
+
+![Build with AI](docs/screenshots/build-with-ai.png)
+
+<p>
+  <img src="docs/screenshots/mobile-canvas.png" alt="Phone layout" width="240">
+  <img src="docs/screenshots/mobile-behavior.png" alt="Behavior panel on a phone" width="240">
+  <img src="docs/screenshots/tour-mobile.png" alt="Guided tour on a phone" width="240">
+</p>
 
 ## What the prompt contains
 
@@ -48,6 +59,8 @@ AI features are off until you open **AI** in the top bar and choose a provider, 
 - Keys are never written into project files or exports.
 - Only `https://` endpoints are accepted, plus `http://localhost` for local models. For Ollama, allow the app's origin with `OLLAMA_ORIGINS`.
 - Model replies are treated as untrusted text: behavior suggestions and reviews are validated against a schema before they are used.
+- Providers need an API key from their developer console. A chat subscription such as Claude Pro or ChatGPT Plus does not include API access; for Anthropic, create a key at [console.anthropic.com](https://console.anthropic.com/).
+- **Build with AI** asks for up to 32,000 output tokens, so use a model that supports long replies. A cut-off reply is reported instead of being shown half-built.
 
 ![AI settings](docs/screenshots/ai-settings.png)
 
