@@ -1,0 +1,173 @@
+import { useState } from 'react';
+import { useT } from '../../i18n';
+import { applyComponent, suggestComponent } from '../../model/components';
+import { COMPONENT_TYPES, VIEWPORTS, type CanvasElement, type Frame } from '../../model/schema';
+import { findPage, useEditor } from '../../store/projectStore';
+import { Button, ColorInput, NumberInput, Section, SelectInput, TextInput } from '../controls';
+import { icons } from '../icons';
+
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+function readImage(file: File): Promise<string | null> {
+  if (!IMAGE_TYPES.has(file.type) || file.size > MAX_IMAGE_BYTES) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(reader.result) ? reader.result : null);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
+
+function SuggestionBanner({ element }: { element: CanvasElement }) {
+  const t = useT();
+  const viewport = useEditor((state) => state.viewport);
+  const dismissed = useEditor((state) => state.dismissedSuggestions.includes(element.id));
+  const canvasHeight = useEditor((state) => findPage(state.project, state.activePageId).canvasHeight[viewport]);
+  const tokens = useEditor((state) => state.project.tokens);
+  const { updateElement, dismissSuggestion } = useEditor.getState();
+  const suggestion = dismissed ? null : suggestComponent(element, viewport, canvasHeight);
+  if (!suggestion) return null;
+
+  return (
+    <div className="mx-4 mt-4 flex items-center gap-3 rounded-lg border border-signal/30 bg-signal/10 px-3 py-2.5" data-testid="suggestion">
+      <span className="text-signal">{icons.sparkle}</span>
+      <p className="flex-1 text-sm text-ink-100">{t('suggest.title', { component: t(`component.${suggestion}`) })}</p>
+      <button type="button" className="text-xs text-ink-300 hover:text-ink-100" onClick={() => dismissSuggestion(element.id)}>
+        {t('suggest.dismiss')}
+      </button>
+      <button
+        type="button"
+        className="rounded-md bg-signal px-2.5 py-1 text-xs font-semibold text-ink-950 hover:brightness-110"
+        data-testid="apply-suggestion"
+        onClick={() => updateElement(element.id, (draft) => applyComponent(draft, suggestion, tokens))}
+      >
+        {t('suggest.apply')}
+      </button>
+    </div>
+  );
+}
+
+export function ElementPanel({ element }: { element: CanvasElement }) {
+  const t = useT();
+  const viewport = useEditor((state) => state.viewport);
+  const tokens = useEditor((state) => state.project.tokens);
+  const { updateElement, setFrame, setVisibility } = useEditor.getState();
+  const [imageError, setImageError] = useState(false);
+  const frame = element.frames[viewport];
+  const edit = (key: string, recipe: (draft: CanvasElement) => void) => updateElement(element.id, recipe, `${element.id}:${key}`);
+  const updateFrame = (patch: Partial<Frame>) => frame && setFrame(element.id, { ...frame, ...patch });
+  const showsText = element.shape !== 'image' && element.shape !== 'line';
+
+  return (
+    <>
+      <SuggestionBanner element={element} />
+      <Section title={t('inspector.element')}>
+        <TextInput label={t('inspector.name')} value={element.name} placeholder={t('inspector.namePlaceholder')} onChange={(value) => edit('name', (draft) => void (draft.name = value))} />
+        <SelectInput
+          label={t('inspector.component')}
+          value={element.component}
+          options={COMPONENT_TYPES.map((value) => ({ value, label: t(`component.${value}`) }))}
+          onChange={(value) => updateElement(element.id, (draft) => applyComponent(draft, value, tokens))}
+        />
+        {showsText && (
+          <TextInput
+            inputId="element-text-input"
+            label={t('inspector.text')}
+            value={element.text}
+            multiline
+            maxLength={4000}
+            onChange={(value) => edit('text', (draft) => void (draft.text = value))}
+          />
+        )}
+      </Section>
+
+      <Section title={t('inspector.geometry')}>
+        <div className="flex flex-col gap-2">
+          {VIEWPORTS.map((candidate) => (
+            <label key={candidate} className="flex cursor-pointer items-center gap-2 text-sm text-ink-200">
+              <input
+                type="checkbox"
+                className="size-4 accent-signal"
+                checked={Boolean(element.frames[candidate])}
+                onChange={(event) => setVisibility(element.id, candidate, event.target.checked)}
+              />
+              {t('inspector.visibleOn', { viewport: t(candidate === 'desktop' ? 'topbar.desktop' : 'topbar.mobile') })}
+            </label>
+          ))}
+        </div>
+        {frame && (
+          <div className="grid grid-cols-2 gap-2">
+            <NumberInput label="X" value={frame.x} min={-5000} max={20000} onChange={(x) => updateFrame({ x })} />
+            <NumberInput label="Y" value={frame.y} min={-5000} max={20000} onChange={(y) => updateFrame({ y })} />
+            <NumberInput label="W" value={frame.width} min={1} max={20000} onChange={(width) => updateFrame({ width })} />
+            <NumberInput label="H" value={frame.height} min={1} max={20000} onChange={(height) => updateFrame({ height })} />
+          </div>
+        )}
+      </Section>
+
+      <Section title={t('project.colors')}>
+        {element.shape === 'rect' && (
+          <ColorInput label={t('inspector.fill')} value={element.style.fill} noneLabel={t('inspector.none')} onChange={(value) => edit('fill', (draft) => void (draft.style.fill = value))} />
+        )}
+        {element.shape !== 'text' && (
+          <ColorInput label={t('inspector.stroke')} value={element.style.stroke} noneLabel={t('inspector.none')} onChange={(value) => edit('stroke', (draft) => void (draft.style.stroke = value))} />
+        )}
+        {showsText && (
+          <>
+            <ColorInput label={t('inspector.textColor')} value={element.style.textColor} onChange={(value) => value && edit('textColor', (draft) => void (draft.style.textColor = value))} />
+            <NumberInput label={t('inspector.fontSize')} value={element.style.fontSize} min={6} max={400} onChange={(value) => edit('fontSize', (draft) => void (draft.style.fontSize = value))} />
+          </>
+        )}
+        {(element.shape === 'rect' || element.shape === 'image') && (
+          <NumberInput label={t('inspector.radius')} value={element.style.radius} min={0} max={1000} onChange={(value) => edit('radius', (draft) => void (draft.style.radius = value))} />
+        )}
+        <div className="flex flex-wrap gap-1.5">
+          {Object.entries(tokens.colors).map(([name, value]) => (
+            <button
+              key={name}
+              type="button"
+              title={t(`color.${name as keyof typeof tokens.colors}`)}
+              aria-label={t(`color.${name as keyof typeof tokens.colors}`)}
+              className="size-6 rounded-md border border-ink-600 transition-transform hover:scale-110"
+              style={{ background: value }}
+              onClick={() =>
+                edit('swatch', (draft) => {
+                  if (draft.shape === 'text') draft.style.textColor = value;
+                  else if (draft.shape === 'rect') draft.style.fill = value;
+                  else draft.style.stroke = value;
+                })
+              }
+            />
+          ))}
+        </div>
+      </Section>
+
+      {element.shape === 'image' && (
+        <Section title={t('inspector.image')}>
+          <div className="flex flex-wrap gap-2">
+            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-ink-600 px-3 text-sm font-medium text-ink-100 hover:border-ink-400 hover:bg-ink-800">
+              {icons.upload}
+              {t('inspector.uploadImage')}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="sr-only"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  const data = await readImage(file);
+                  setImageError(!data);
+                  if (data) updateElement(element.id, (draft) => void (draft.imageData = data));
+                }}
+              />
+            </label>
+            {element.imageData && <Button onClick={() => updateElement(element.id, (draft) => void (draft.imageData = null))}>{t('inspector.removeImage')}</Button>}
+          </div>
+          {imageError && <p className="text-xs text-red-400">{t('inspector.imageRejected')}</p>}
+        </Section>
+      )}
+    </>
+  );
+}

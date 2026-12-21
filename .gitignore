@@ -24,3 +24,9 @@ yarn-debug.log*
 Thumbs.db
 .idea/
 .vscode/
+
+# Local runtime
+.intentora.pid
+.intentora.log
+test-results/
+playwright-report/

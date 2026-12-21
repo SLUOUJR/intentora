@@ -1,0 +1,207 @@
+import { VIEWPORT_WIDTH, type CanvasElement, type Page, type Project, type Viewport } from '../model/schema';
+import { colorReference, describeBehavior, elementLabel } from './describe';
+import { buildLayoutTree, describePlacement, flattenTree, type LayoutNode } from './layout';
+import { TARGET_PROFILES, type PromptTarget } from './targets';
+
+export interface PromptOptions {
+  target: PromptTarget;
+  pageIds: string[];
+}
+
+const LANGUAGE_NAMES: Record<string, string> = { ar: 'Arabic', en: 'English', fr: 'French', es: 'Spanish', tr: 'Turkish', ur: 'Urdu' };
+
+function languageName(code: string): string {
+  return LANGUAGE_NAMES[code.toLowerCase()] ?? code;
+}
+
+function quote(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function bullets(lines: string[], indent = ''): string {
+  return lines.map((line) => `${indent}- ${line}`).join('\n');
+}
+
+function projectSection(project: Project): string {
+  const rtl = project.siteDirection === 'rtl';
+  const lines = [
+    `# ${quote(project.name)} — build specification`,
+    '',
+    ...(project.description.trim() ? [quote(project.description), ''] : []),
+    '## Language and direction',
+    '',
+    bullets([
+      `Site language: ${languageName(project.siteLanguage)} (\`lang="${project.siteLanguage}"\`).`,
+      `Text direction: ${rtl ? 'right-to-left' : 'left-to-right'} (\`dir="${project.siteDirection}"\` on the html element).`,
+      'Use logical CSS properties (margin-inline-start, padding-inline-end, inset-inline-start, text-align: start) so the layout mirrors correctly.',
+      ...(rtl
+        ? [
+            '“Start” means the right side and “end” means the left side. Mirror directional icons (arrows, chevrons) and directional animations.',
+            'Pick a font that renders Arabic well, and keep numerals and Latin words readable inside RTL text.',
+          ]
+        : []),
+    ]),
+    '',
+  ];
+  return lines.join('\n');
+}
+
+function tokensSection(project: Project): string {
+  const { colors, fonts, radius } = project.tokens;
+  const css = [
+    ':root {',
+    ...Object.entries(colors).map(([name, value]) => `  --color-${name}: ${value};`),
+    `  --font-heading: "${fonts.heading}", system-ui, sans-serif;`,
+    `  --font-body: "${fonts.body}", system-ui, sans-serif;`,
+    `  --radius: ${radius}px;`,
+    '}',
+  ].join('\n');
+  return ['## Design tokens', '', 'Use only these values for color, type and radius.', '', '```css', css, '```', ''].join('\n');
+}
+
+function siteMapSection(project: Project, pages: Page[]): string {
+  const rows = pages.map((page, index) => `| ${index + 1} | ${quote(page.name)} | \`${page.path}\` | ${quote(page.purpose) || '—'} |`);
+  return ['## Site map', '', '| # | Page | Route | Purpose |', '| --- | --- | --- | --- |', ...rows, ''].join('\n') + (pages.length < project.pages.length ? '\nOther routes exist in the project but are not part of this prompt.\n' : '');
+}
+
+function elementDetail(element: CanvasElement, project: Project): string[] {
+  const details: string[] = [];
+  if (element.text.trim()) details.push(`Content: “${quote(element.text)}”`);
+  const fill = colorReference(element.style.fill, project.tokens);
+  const isTextLike = element.shape === 'text';
+  const style: string[] = [];
+  if (fill && !isTextLike) style.push(`background ${fill}`);
+  if (element.text.trim()) style.push(`text ${colorReference(element.style.textColor, project.tokens)} at ~${element.style.fontSize}px`);
+  if (element.style.radius > 0 && !isTextLike) style.push(`radius ${element.style.radius}px`);
+  if (style.length) details.push(`Style: ${style.join(', ')}`);
+  if (element.shape === 'image') details.push('Image: use a placeholder with a descriptive alt text unless the asset is provided.');
+  return details;
+}
+
+function structureLines(nodes: LayoutNode[], project: Project, viewport: Viewport, depth: number): string[] {
+  return nodes.flatMap((node) => {
+    const indent = '  '.repeat(depth);
+    const head = `${indent}- **${elementLabel(node.element)}** — ${describePlacement(node.frame, viewport, project.siteDirection)}`;
+    const details = [...elementDetail(node.element, project), ...describeBehavior(node.element, project).map((line) => `Behavior: ${line}`)];
+    return [head, ...details.map((line) => `${indent}  - ${line}`), ...structureLines(node.children, project, viewport, depth + 1)];
+  });
+}
+
+function responsiveDifferences(page: Page, project: Project): string[] {
+  const lines: string[] = [];
+  for (const element of page.elements) {
+    const { desktop, mobile } = element.frames;
+    if (desktop && !mobile) lines.push(`${elementLabel(element)} is hidden on mobile.`);
+    if (mobile && !desktop) lines.push(`${elementLabel(element)} appears only on mobile.`);
+  }
+  const order = (viewport: Viewport) =>
+    flattenTree(buildLayoutTree(page, viewport, project.siteDirection))
+      .filter((node) => node.element.frames.desktop && node.element.frames.mobile)
+      .map((node) => node.element.id);
+  const desktopOrder = order('desktop');
+  const mobileOrder = order('mobile');
+  if (desktopOrder.join() !== mobileOrder.join()) {
+    const byId = new Map(page.elements.map((element) => [element.id, element]));
+    const sequence = mobileOrder.map((id) => {
+      const element = byId.get(id);
+      return element ? elementLabel(element) : '';
+    });
+    lines.push(`Mobile reading order differs from desktop: ${sequence.join(' → ')}.`);
+  }
+  for (const element of page.elements) {
+    const { desktop, mobile } = element.frames;
+    if (desktop && mobile && desktop.width < VIEWPORT_WIDTH.desktop * 0.9 && mobile.width >= (VIEWPORT_WIDTH.mobile - 32) * 0.98) lines.push(`${elementLabel(element)} spans the full width on mobile.`);
+  }
+  return lines;
+}
+
+function accessibilityLines(page: Page): string[] {
+  const has = (component: CanvasElement['component']) => page.elements.some((element) => element.component === component);
+  const hasMotion = page.elements.some((element) => element.behavior.animation.type !== 'none' || element.behavior.appear.trigger !== 'immediate');
+  return [
+    'Use semantic landmarks (header, nav, main, footer) and one h1 per page.',
+    'All interactive elements are reachable by keyboard and show a visible focus ring.',
+    ...(has('image') ? ['Images have meaningful alt text; decorative ones use alt="".'] : []),
+    ...(has('input') ? ['Inputs have visible labels and announce errors with aria-describedby.'] : []),
+    ...(has('modal') || page.elements.some((el) => el.behavior.click.action === 'openModal')
+      ? ['Modals trap focus, close on Escape, and return focus to the trigger.']
+      : []),
+    ...(hasMotion ? ['Respect prefers-reduced-motion: replace movement with a simple fade or show content immediately.'] : []),
+    'Text contrast meets WCAG AA against its background.',
+  ];
+}
+
+function pageSection(page: Page, index: number, project: Project): string {
+  const parts = [`## Page ${index + 1}: ${quote(page.name)} (\`${page.path}\`)`, ''];
+  if (page.purpose.trim()) parts.push(`**Purpose:** ${quote(page.purpose)}`, '');
+
+  const tree = buildLayoutTree(page, 'desktop', project.siteDirection);
+  parts.push(`### Structure (desktop, ${VIEWPORT_WIDTH.desktop}px, top to bottom)`, '');
+  parts.push(tree.length ? structureLines(tree, project, 'desktop', 0).join('\n') : '- (No elements sketched yet.)', '');
+
+  const differences = responsiveDifferences(page, project);
+  parts.push(`### Desktop vs mobile (${VIEWPORT_WIDTH.mobile}px)`, '');
+  parts.push(differences.length ? bullets(differences) : '- Same structure as desktop, stacked to a single column.', '');
+
+  const links = page.elements.filter((element) => element.behavior.click.action === 'navigate' && element.behavior.click.targetPageId);
+  if (links.length) {
+    parts.push('### Navigation', '');
+    parts.push(
+      bullets(
+        links.map((element) => {
+          const target = project.pages.find((candidate) => candidate.id === element.behavior.click.targetPageId);
+          return `${elementLabel(element)} → ${target ? `\`${target.path}\`` : 'unknown page'}`;
+        }),
+      ),
+      '',
+    );
+  }
+
+  parts.push('### Accessibility', '', bullets(accessibilityLines(page)), '');
+  return parts.join('\n');
+}
+
+function checklistSection(project: Project, pages: Page[]): string {
+  const items: string[] = [];
+  for (const page of pages) {
+    items.push(`Route \`${page.path}\` renders “${quote(page.name)}” with every element listed above.`);
+    for (const element of page.elements) {
+      for (const line of describeBehavior(element, project)) {
+        if (!line.startsWith('Designer notes')) items.push(`${quote(page.name)} · ${elementLabel(element)}: ${line}`);
+      }
+    }
+  }
+  items.push(`Layout works at ${VIEWPORT_WIDTH.mobile}px and ${VIEWPORT_WIDTH.desktop}px and mirrors correctly for \`dir="${project.siteDirection}"\`.`);
+  items.push('Only the design tokens are used for colors, fonts and radius.');
+  return ['## Acceptance checklist', '', ...items.map((item) => `- [ ] ${item}`), ''].join('\n');
+}
+
+export function generatePrompt(project: Project, options: PromptOptions): string {
+  const profile = TARGET_PROFILES[options.target];
+  const pages = project.pages.filter((page) => options.pageIds.includes(page.id));
+
+  const sections = [
+    `> ${profile.intro(quote(project.name))}`,
+    '',
+    projectSection(project),
+    '## Stack and conventions',
+    '',
+    bullets(profile.stack),
+    '',
+    '## How to work',
+    '',
+    bullets(profile.workflow),
+    '',
+    tokensSection(project),
+    siteMapSection(project, pages),
+    ...pages.map((page) => pageSection(page, project.pages.indexOf(page), project)),
+    checklistSection(project, pages),
+    bullets(profile.closing),
+    '',
+  ];
+  return sections.join('\n');
+}
+
+export function countElements(project: Project, pageIds: string[]): number {
+  return project.pages.filter((page) => pageIds.includes(page.id)).reduce((total, page) => total + page.elements.length, 0);
+}

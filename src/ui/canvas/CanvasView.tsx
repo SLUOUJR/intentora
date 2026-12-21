@@ -1,0 +1,356 @@
+import type Konva from 'konva';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Group, Layer, Rect, Stage, Transformer } from 'react-konva';
+import { LOCALES, useLocaleStore, useT } from '../../i18n';
+import { VIEWPORT_WIDTH, type Frame, type ShapeKind } from '../../model/schema';
+import { hasBehavior } from '../../prompt/describe';
+import { findPage, useEditor } from '../../store/projectStore';
+import { IconButton } from '../controls';
+import { icons } from '../icons';
+import { ElementNode } from './ElementNode';
+
+const ARTBOARD_MARGIN = 48;
+// Leaves room for the floating toolbar above the artboard.
+const ARTBOARD_TOP = 88;
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 3;
+const DRAG_THRESHOLD = 4;
+
+const DEFAULT_SIZE: Record<ShapeKind, { width: number; height: number }> = {
+  rect: { width: 240, height: 120 },
+  text: { width: 320, height: 48 },
+  image: { width: 320, height: 200 },
+  line: { width: 320, height: 2 },
+};
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+function normalize(start: Point, end: Point): Frame {
+  return {
+    x: Math.round(Math.min(start.x, end.x)),
+    y: Math.round(Math.min(start.y, end.y)),
+    width: Math.round(Math.abs(end.x - start.x)),
+    height: Math.round(Math.abs(end.y - start.y)),
+  };
+}
+
+function frameForShape(shape: ShapeKind, start: Point, end: Point): Frame {
+  const dragged = Math.abs(end.x - start.x) > DRAG_THRESHOLD || Math.abs(end.y - start.y) > DRAG_THRESHOLD;
+  if (!dragged) return { x: Math.round(start.x), y: Math.round(start.y), ...DEFAULT_SIZE[shape] };
+  const frame = normalize(start, end);
+  if (shape !== 'line') return frame;
+  // Lines are dividers: snap to the dominant axis.
+  return frame.width >= frame.height ? { ...frame, height: 2 } : { ...frame, width: 2 };
+}
+
+function intersects(a: Frame, b: Frame): boolean {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+export function CanvasView() {
+  const t = useT();
+  const locale = useLocaleStore((state) => state.locale);
+  const project = useEditor((state) => state.project);
+  const activePageId = useEditor((state) => state.activePageId);
+  const viewport = useEditor((state) => state.viewport);
+  const tool = useEditor((state) => state.tool);
+  const selectedIds = useEditor((state) => state.selectedIds);
+  const { select, addElement, moveElements, setFrame } = useEditor.getState();
+  const page = findPage(project, activePageId);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const transformerRef = useRef<Konva.Transformer>(null);
+  const nodesRef = useRef(new Map<string, Konva.Group>());
+  const dragOriginRef = useRef<Map<string, Point> | null>(null);
+
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [scroll, setScroll] = useState<Point>({ x: 0, y: 0 });
+  const [draft, setDraft] = useState<{ start: Point; end: Point; mode: 'draw' | 'marquee' } | null>(null);
+
+  const artboardWidth = VIEWPORT_WIDTH[viewport];
+  const artboardHeight = page.canvasHeight[viewport];
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  const fitZoom = useCallback(
+    () => Math.min(1, Math.max(MIN_ZOOM, (size.width - ARTBOARD_MARGIN * 2) / artboardWidth)),
+    [size.width, artboardWidth],
+  );
+
+  const hasSize = size.width > 0;
+  // Refit only when the artboard changes, not on every resize, so manual zoom sticks.
+  useEffect(() => {
+    if (!hasSize) return;
+    setZoom(fitZoom());
+    setScroll({ x: 0, y: 0 });
+  }, [viewport, activePageId, hasSize]);
+
+  const contentWidth = artboardWidth * zoom;
+  const offset: Point = {
+    x: contentWidth + ARTBOARD_MARGIN * 2 <= size.width ? (size.width - contentWidth) / 2 : ARTBOARD_MARGIN - scroll.x,
+    y: ARTBOARD_TOP - scroll.y,
+  };
+
+  const clampScroll = useCallback(
+    (next: Point, nextZoom = zoom): Point => ({
+      x: Math.min(Math.max(0, next.x), Math.max(0, artboardWidth * nextZoom + ARTBOARD_MARGIN * 2 - size.width)),
+      y: Math.min(Math.max(0, next.y), Math.max(0, artboardHeight * nextZoom + ARTBOARD_TOP + ARTBOARD_MARGIN - size.height)),
+    }),
+    [zoom, artboardWidth, artboardHeight, size.width, size.height],
+  );
+
+  const applyZoom = (nextZoom: number) => {
+    const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom));
+    setZoom(clamped);
+    setScroll((current) => clampScroll(current, clamped));
+  };
+
+  useEffect(() => {
+    const transformer = transformerRef.current;
+    if (!transformer) return;
+    const nodes = selectedIds.map((id) => nodesRef.current.get(id)).filter((node): node is Konva.Group => Boolean(node));
+    transformer.nodes(tool === 'select' ? nodes : []);
+    transformer.getLayer()?.batchDraw();
+  }, [selectedIds, tool, page, viewport]);
+
+  const registerNode = useCallback((id: string, node: Konva.Group | null) => {
+    if (node) nodesRef.current.set(id, node);
+    else nodesRef.current.delete(id);
+  }, []);
+
+  const toArtboard = (stage: Konva.Stage): Point | null => {
+    const pointer = stage.getPointerPosition();
+    if (!pointer) return null;
+    return { x: (pointer.x - offset.x) / zoom, y: (pointer.y - offset.y) / zoom };
+  };
+
+  const handleStagePointerDown = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    const stage = event.target.getStage();
+    if (!stage) return;
+    const point = toArtboard(stage);
+    if (!point) return;
+    if (tool !== 'select') {
+      setDraft({ start: point, end: point, mode: 'draw' });
+      return;
+    }
+    const clickedBackground = event.target === stage || event.target.name() === 'artboard';
+    if (clickedBackground) {
+      setDraft({ start: point, end: point, mode: 'marquee' });
+      const additive = 'shiftKey' in event.evt && event.evt.shiftKey;
+      if (!additive) select([]);
+    }
+  };
+
+  const handleStagePointerMove = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    if (!draft) return;
+    const stage = event.target.getStage();
+    const point = stage ? toArtboard(stage) : null;
+    if (point) setDraft({ ...draft, end: point });
+  };
+
+  const handleStagePointerUp = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    if (!draft) return;
+    setDraft(null);
+    if (draft.mode === 'draw' && tool !== 'select') {
+      addElement(tool, frameForShape(tool, draft.start, draft.end));
+      return;
+    }
+    const area = normalize(draft.start, draft.end);
+    if (area.width < DRAG_THRESHOLD && area.height < DRAG_THRESHOLD) return;
+    const hits = page.elements.filter((element) => {
+      const frame = element.frames[viewport];
+      return frame && intersects(area, { ...frame, width: Math.max(frame.width, 1), height: Math.max(frame.height, 1) });
+    });
+    select(
+      hits.map((element) => element.id),
+      'shiftKey' in event.evt && event.evt.shiftKey,
+    );
+  };
+
+  const handleElementPointerDown = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>, id: string) => {
+    if (tool !== 'select') return;
+    event.cancelBubble = true;
+    const additive = 'shiftKey' in event.evt && event.evt.shiftKey;
+    if (additive) {
+      select(selectedIds.includes(id) ? selectedIds.filter((selected) => selected !== id) : [...selectedIds, id]);
+    } else if (!selectedIds.includes(id)) {
+      select([id]);
+    }
+  };
+
+  // Dragging one selected element moves the whole selection; the store is only
+  // updated on drop so a drag is a single undo step.
+  const handleDragStart = (id: string) => {
+    const ids = useEditor.getState().selectedIds.includes(id) ? useEditor.getState().selectedIds : [id];
+    const origins = new Map<string, Point>();
+    for (const elementId of ids) {
+      const frame = page.elements.find((element) => element.id === elementId)?.frames[viewport];
+      if (frame) origins.set(elementId, { x: frame.x, y: frame.y });
+    }
+    dragOriginRef.current = origins;
+  };
+
+  const handleDragMove = (id: string, x: number, y: number) => {
+    const origins = dragOriginRef.current;
+    const origin = origins?.get(id);
+    if (!origins || !origin) return;
+    for (const [otherId, otherOrigin] of origins) {
+      if (otherId === id) continue;
+      nodesRef.current.get(otherId)?.position({ x: otherOrigin.x + x - origin.x, y: otherOrigin.y + y - origin.y });
+    }
+  };
+
+  const handleDragEnd = (id: string, x: number, y: number) => {
+    const origins = dragOriginRef.current;
+    const origin = origins?.get(id);
+    dragOriginRef.current = null;
+    if (!origins || !origin) return;
+    moveElements([...origins.keys()], x - origin.x, y - origin.y);
+  };
+
+  const handleTransformEnd = (id: string, node: Konva.Group) => {
+    const element = page.elements.find((candidate) => candidate.id === id);
+    const frame = element?.frames[viewport];
+    if (!element || !frame) return;
+    const width = Math.max(element.shape === 'line' ? 1 : 8, Math.round(frame.width * node.scaleX()));
+    const height = Math.max(element.shape === 'line' ? 1 : 8, Math.round(frame.height * node.scaleY()));
+    node.scale({ x: 1, y: 1 });
+    setFrame(id, { x: Math.round(node.x()), y: Math.round(node.y()), width, height });
+  };
+
+  const handleEditText = (id: string) => {
+    select([id]);
+    requestAnimationFrame(() => document.getElementById('element-text-input')?.focus());
+  };
+
+  const handleWheel = (event: Konva.KonvaEventObject<WheelEvent>) => {
+    event.evt.preventDefault();
+    if (event.evt.ctrlKey || event.evt.metaKey) {
+      applyZoom(zoom * (event.evt.deltaY > 0 ? 0.92 : 1.08));
+      return;
+    }
+    setScroll((current) => clampScroll({ x: current.x + (event.evt.shiftKey ? event.evt.deltaY : event.evt.deltaX), y: current.y + (event.evt.shiftKey ? 0 : event.evt.deltaY) }));
+  };
+
+  const draftFrame = draft ? (draft.mode === 'draw' && tool !== 'select' ? frameForShape(tool, draft.start, draft.end) : normalize(draft.start, draft.end)) : null;
+  const visibleElements = page.elements.filter((element) => element.frames[viewport]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`relative h-full w-full overflow-hidden bg-ink-950 [background-image:radial-gradient(var(--color-ink-800)_1px,transparent_1px)] [background-size:20px_20px] ${tool === 'select' ? '' : 'cursor-crosshair'}`}
+      data-testid="canvas"
+      aria-label={t('tools.label')}
+    >
+      {hasSize && (
+        <Stage
+          width={size.width}
+          height={size.height}
+          onMouseDown={handleStagePointerDown}
+          onTouchStart={handleStagePointerDown}
+          onMouseMove={handleStagePointerMove}
+          onTouchMove={handleStagePointerMove}
+          onMouseUp={handleStagePointerUp}
+          onTouchEnd={handleStagePointerUp}
+          onWheel={handleWheel}
+        >
+          <Layer>
+            <Group x={offset.x} y={offset.y} scaleX={zoom} scaleY={zoom}>
+              <Rect
+                name="artboard"
+                width={artboardWidth}
+                height={artboardHeight}
+                fill={project.tokens.colors.background}
+                shadowColor="#000"
+                shadowBlur={40}
+                shadowOpacity={0.6}
+                stroke="#222228"
+                strokeWidth={1 / zoom}
+              />
+              {visibleElements.map((element) => (
+                <ElementNode
+                  key={element.id}
+                  element={element}
+                  frame={element.frames[viewport]!}
+                  tokens={project.tokens}
+                  direction={project.siteDirection}
+                  uiDirection={LOCALES[locale].dir}
+                  componentLabel={element.component === 'shape' ? null : t(`component.${element.component}`)}
+                  hasBehavior={hasBehavior(element, project)}
+                  draggable={tool === 'select'}
+                  registerNode={registerNode}
+                  onPointerDown={handleElementPointerDown}
+                  onDragStart={handleDragStart}
+                  onDragMove={handleDragMove}
+                  onDragEnd={handleDragEnd}
+                  onTransformEnd={handleTransformEnd}
+                  onEditText={handleEditText}
+                />
+              ))}
+              {draftFrame && (
+                <Rect
+                  {...draftFrame}
+                  height={Math.max(draftFrame.height, 1)}
+                  fill={draft?.mode === 'marquee' ? 'rgba(245,181,68,0.08)' : 'rgba(242,242,244,0.06)'}
+                  stroke={draft?.mode === 'marquee' ? '#f5b544' : '#f2f2f4'}
+                  strokeWidth={1 / zoom}
+                  dash={[6 / zoom, 4 / zoom]}
+                  listening={false}
+                />
+              )}
+            </Group>
+            <Transformer
+              ref={transformerRef}
+              rotateEnabled={false}
+              flipEnabled={false}
+              keepRatio={false}
+              ignoreStroke
+              borderStroke="#f5b544"
+              anchorStroke="#f5b544"
+              anchorFill="#0b0b0d"
+              anchorSize={8}
+              anchorCornerRadius={2}
+            />
+          </Layer>
+        </Stage>
+      )}
+
+      {visibleElements.length === 0 && (
+        <p className="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm text-ink-400">{t('canvas.empty')}</p>
+      )}
+
+      <div className="absolute end-4 bottom-4 flex items-center gap-1 rounded-xl border border-ink-700 bg-ink-850/90 p-1 backdrop-blur">
+        <IconButton label={t('tools.zoomOut')} onClick={() => applyZoom(zoom / 1.2)}>
+          {icons.zoomOut}
+        </IconButton>
+        <span dir="ltr" className="w-12 text-center text-xs text-ink-300 tabular-nums">
+          {Math.round(zoom * 100)}%
+        </span>
+        <IconButton label={t('tools.zoomIn')} onClick={() => applyZoom(zoom * 1.2)}>
+          {icons.zoomIn}
+        </IconButton>
+        <IconButton
+          label={t('tools.zoomFit')}
+          onClick={() => {
+            setZoom(fitZoom());
+            setScroll({ x: 0, y: 0 });
+          }}
+        >
+          {icons.fit}
+        </IconButton>
+      </div>
+    </div>
+  );
+}
