@@ -1,22 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resetApp } from './support';
 
 const MOCK_BASE = 'https://llm.mock.test/v1';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
-
-async function resetStorage(page: Page) {
-  await page.goto('/');
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        localStorage.clear();
-        sessionStorage.clear();
-        const request = indexedDB.deleteDatabase('intentora');
-        request.onsuccess = request.onerror = request.onblocked = () => resolve();
-      }),
-  );
-  await page.reload();
-  await expect(page.getByTestId('canvas').locator('canvas').first()).toBeVisible();
-}
 
 async function mockModel(page: Page, reply: (body: { messages: { role: string; content: string }[] }) => string) {
   const requests: { authorization: string | undefined; body: unknown }[] = [];
@@ -46,7 +32,7 @@ async function connectMockProvider(page: Page) {
   await expect(dialog).toBeHidden();
 }
 
-test.beforeEach(async ({ page }) => resetStorage(page));
+test.beforeEach(async ({ page }) => resetApp(page));
 
 test('refines the prompt and suggests behavior through any OpenAI-compatible provider', async ({ page }) => {
   const requests = await mockModel(page, (body) => {
@@ -118,4 +104,29 @@ test('preview plays behavior and follows navigation', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Menu/ }).and(page.locator('[aria-current=page]'))).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('preview-enter')).toBeVisible();
+});
+
+test('builds the whole site with AI and previews it in a sandbox', async ({ page }) => {
+  const site = '<!DOCTYPE html><html lang="en"><head><title>Lumen</title></head><body><h1 id="hero">Built by the model</h1><script>document.getElementById("hero").dataset.ran = "yes";</script></body></html>';
+  const requests = await mockModel(page, (body) => (body.messages[0]?.content.includes('senior front-end engineer') ? `Here you go:\n\`\`\`html\n${site}\n\`\`\`` : 'OK'));
+
+  await page.getByTestId('build').click();
+  await page.getByTestId('build-start').click();
+  await expect(page.getByTestId('ai-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('build-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await connectMockProvider(page);
+
+  await page.getByTestId('build').click();
+  await page.getByTestId('build-start').click();
+  const preview = page.frameLocator('[data-testid="build-preview"]');
+  await expect(preview.locator('#hero')).toHaveText('Built by the model');
+  await expect(preview.locator('#hero')).toHaveAttribute('data-ran', 'yes');
+  await expect(page.getByTestId('build-preview')).toHaveAttribute('sandbox', 'allow-scripts');
+
+  const prompt = requests.at(-1)?.body as { messages: { content: string }[] };
+  expect(prompt.messages.at(-1)?.content).toContain('/menu');
+  await page.getByRole('radio', { name: 'Code' }).click();
+  await expect(page.getByTestId('build-code')).toContainText('<!DOCTYPE html>');
 });

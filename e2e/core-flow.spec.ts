@@ -1,14 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { resetApp } from './support';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await page.evaluate(() => new Promise<void>((resolve) => {
-    localStorage.clear();
-    const request = indexedDB.deleteDatabase('intentora');
-    request.onsuccess = request.onerror = request.onblocked = () => resolve();
-  }));
-  await page.reload();
-  await expect(page.getByTestId('canvas').locator('canvas').first()).toBeVisible();
+  await resetApp(page);
 });
 
 test('sketch a button, give it behavior, and generate a prompt', async ({ page }) => {
