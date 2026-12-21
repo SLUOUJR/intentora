@@ -8,6 +8,7 @@ import { countElements, generatePrompt } from '../prompt/generate';
 import { PROMPT_TARGETS, TARGET_PROFILES, type PromptTarget } from '../prompt/targets';
 import { useEditor } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
+import { copyText } from './clipboard';
 import { Button } from './controls';
 import { icons } from './icons';
 import { Modal } from './Modal';
@@ -74,12 +75,7 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
   }, [copied]);
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(shown);
-      setCopied(true);
-    } catch (error) {
-      console.error('Clipboard write failed', error);
-    }
+    setCopied(await copyText(shown));
   };
 
   const refine = async () => {

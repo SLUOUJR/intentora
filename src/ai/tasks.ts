@@ -108,3 +108,38 @@ export async function suggestBehavior(
   }
   return behavior;
 }
+
+const BUILD_MAX_TOKENS = 32_000;
+const BUILD_TIMEOUT_MS = 10 * 60_000;
+
+// Pulls the HTML document out of a reply that may be wrapped in a code fence.
+export function extractHtmlDocument(text: string): string {
+  const fenced = /```(?:html)?\s*([\s\S]*?)```/i.exec(text);
+  const candidate = fenced?.[1] ?? text;
+  const start = candidate.search(/<!doctype html|<html[\s>]/i);
+  const end = candidate.toLowerCase().lastIndexOf('</html>');
+  if (start < 0) throw new AiError('badResponse');
+  if (end < start) throw new AiError('truncated');
+  return candidate.slice(start, end + '</html>'.length);
+}
+
+export async function buildSite(settings: AiSettings, project: Project, signal?: AbortSignal): Promise<string> {
+  const specification = generatePrompt(project, { target: 'claudeCode', pageIds: project.pages.map((page) => page.id) });
+  const text = await complete(settings, {
+    signal,
+    maxTokens: BUILD_MAX_TOKENS,
+    timeoutMs: BUILD_TIMEOUT_MS,
+    system: [
+      'You are a senior front-end engineer. Build the complete website described by the specification as ONE self-contained HTML file.',
+      'Put all CSS in a <style> element and all JavaScript in a <script> element. Do not load any external script, stylesheet, image or API; Google Fonts are the only allowed exception.',
+      'Implement every page. Switch pages with location.hash routes that mirror each page route (for example #/menu), and make every navigation behavior work.',
+      'Implement every behavior exactly: appearance triggers (use IntersectionObserver for scroll reveals and timers for delays), animations with the stated duration and easing, hover and focus effects, click actions and feedback, and modals with focus trapping and Escape to close.',
+      'Show empty, loading and error states where the specification defines them, with a small toggle to demonstrate each one.',
+      'Use the design tokens as CSS custom properties, respect lang and dir, use logical CSS properties, and make the layout responsive at 390px and 1440px.',
+      'Use inline SVG or CSS gradients for images. Respect prefers-reduced-motion.',
+      'Reply with the HTML document only, starting with <!DOCTYPE html>, with no explanation.',
+    ].join(' '),
+    user: specification,
+  });
+  return extractHtmlDocument(text);
+}

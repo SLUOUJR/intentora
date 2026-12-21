@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSampleProject } from '../model/sample';
 import { AiError } from './client';
 import type { AiSettings } from './settings';
-import { extractJson, reviewPage, suggestBehavior } from './tasks';
+import { buildSite, extractHtmlDocument, extractJson, reviewPage, suggestBehavior } from './tasks';
 
 const settings: AiSettings = { providerId: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'm', apiKey: 'k', rememberKey: false };
 
@@ -42,5 +42,32 @@ describe('AI tasks', () => {
     await expect(reviewPage(settings, project, project.pages[0]!, 'en')).resolves.toEqual([
       { severity: 'warning', element: 'Hero', message: 'No secondary action.', suggestion: 'Add one.' },
     ]);
+  });
+});
+
+describe('site build', () => {
+  const page = '<!DOCTYPE html><html lang="en"><head><title>Lumen</title></head><body><main>Hi</main></body></html>';
+
+  it('extracts the document from a fenced or chatty reply', () => {
+    expect(extractHtmlDocument(page)).toBe(page);
+    expect(extractHtmlDocument(`Here is the site:\n\n\`\`\`html\n${page}\n\`\`\`\nEnjoy.`)).toBe(page);
+  });
+
+  it('flags a reply that stops before </html> as truncated', () => {
+    expect(() => extractHtmlDocument('```html\n<!DOCTYPE html><html><body><main>')).toThrow(expect.objectContaining({ kind: 'truncated' }) as Error);
+  });
+
+  it('rejects a reply with no HTML document', () => {
+    expect(() => extractHtmlDocument('Sorry, I cannot help with that.')).toThrow(AiError);
+  });
+
+  it('sends the whole design and returns the built page', async () => {
+    reply(page);
+    const project = createSampleProject();
+    const fetchMock = vi.mocked(fetch);
+    await expect(buildSite(settings, project)).resolves.toBe(page);
+    const init = fetchMock.mock.calls[0]?.[1];
+    const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as { messages: { content: string }[] };
+    for (const candidate of project.pages) expect(body.messages.at(-1)?.content).toContain(candidate.path);
   });
 });

@@ -116,6 +116,15 @@ describe('completion requests', () => {
     await expect(pending).rejects.toMatchObject({ kind: 'aborted' });
   });
 
+  it.each([
+    ['openai', { choices: [{ message: { content: '<html>' }, finish_reason: 'length' }] }],
+    ['anthropic', { content: [{ type: 'text', text: '<html>' }], stop_reason: 'max_tokens' }],
+    ['gemini', { candidates: [{ content: { parts: [{ text: '<html>' }] }, finishReason: 'MAX_TOKENS' }] }],
+  ] as const)('reports a %s reply cut off by the token limit as truncated', async (providerId, body) => {
+    mockFetch(body);
+    await expect(complete(settings({ providerId }), { system: 's', user: 'u' })).rejects.toMatchObject({ kind: 'truncated' });
+  });
+
   it('rejects empty replies', () => {
     expect(() => extractCompletionText('openai', { choices: [{ message: { content: '  ' } }] })).toThrow(AiError);
     expect(() => extractCompletionText('gemini', {})).toThrow(AiError);

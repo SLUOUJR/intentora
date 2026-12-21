@@ -1,7 +1,7 @@
 import { PROVIDERS, validateBaseUrl } from './providers';
 import type { AiSettings } from './settings';
 
-export type AiErrorKind = 'config' | 'auth' | 'rateLimit' | 'network' | 'server' | 'badResponse' | 'aborted' | 'timeout';
+export type AiErrorKind = 'config' | 'auth' | 'rateLimit' | 'network' | 'server' | 'badResponse' | 'truncated' | 'aborted' | 'timeout';
 
 export class AiError extends Error {
   readonly kind: AiErrorKind;
@@ -16,11 +16,12 @@ export interface CompletionRequest {
   system: string;
   user: string;
   maxTokens?: number;
+  timeoutMs?: number;
   signal?: AbortSignal;
 }
 
 const REQUEST_TIMEOUT_MS = 120_000;
-const MAX_RESPONSE_CHARS = 200_000;
+const MAX_RESPONSE_CHARS = 400_000;
 const DEFAULT_MAX_TOKENS = 4096;
 
 function joinUrl(base: URL, path: string): string {
@@ -40,9 +41,9 @@ function anthropicHeaders(settings: AiSettings): Record<string, string> {
   };
 }
 
-async function send(url: string, init: RequestInit, signal?: AbortSignal): Promise<unknown> {
+async function send(url: string, init: RequestInit, signal?: AbortSignal, timeoutMs = REQUEST_TIMEOUT_MS): Promise<unknown> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(new AiError('timeout')), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(new AiError('timeout')), timeoutMs);
   const forwardAbort = () => controller.abort(new AiError('aborted'));
   signal?.addEventListener('abort', forwardAbort, { once: true });
 
@@ -92,14 +93,22 @@ function textParts(parts: unknown, key: string): string {
 export function extractCompletionText(protocol: 'openai' | 'anthropic' | 'gemini', body: unknown): string {
   const root = asRecord(body);
   let text: string;
+  let stopReason: unknown;
   if (protocol === 'openai') {
-    const message = asRecord(asRecord(asArray(root.choices)[0]).message);
+    const choice = asRecord(asArray(root.choices)[0]);
+    const message = asRecord(choice.message);
     text = typeof message.content === 'string' ? message.content : textParts(message.content, 'text');
+    stopReason = choice.finish_reason;
   } else if (protocol === 'anthropic') {
     text = textParts(root.content, 'text');
+    stopReason = root.stop_reason;
   } else {
-    text = textParts(asRecord(asRecord(asArray(root.candidates)[0]).content).parts, 'text');
+    const candidate = asRecord(asArray(root.candidates)[0]);
+    text = textParts(asRecord(candidate.content).parts, 'text');
+    stopReason = candidate.finishReason;
   }
+  // A reply cut at the token limit looks complete but silently drops requirements.
+  if (stopReason === 'length' || stopReason === 'max_tokens' || stopReason === 'MAX_TOKENS') throw new AiError('truncated');
   if (!text.trim()) throw new AiError('badResponse');
   return text.slice(0, MAX_RESPONSE_CHARS);
 }
@@ -120,6 +129,7 @@ export async function complete(settings: AiSettings, request: CompletionRequest)
         body: JSON.stringify({ model, max_tokens: maxTokens, system: request.system, messages: [{ role: 'user', content: request.user }] }),
       },
       request.signal,
+      request.timeoutMs,
     );
     return extractCompletionText(protocol, body);
   }
@@ -137,6 +147,7 @@ export async function complete(settings: AiSettings, request: CompletionRequest)
         }),
       },
       request.signal,
+      request.timeoutMs,
     );
     return extractCompletionText(protocol, body);
   }
@@ -157,6 +168,7 @@ export async function complete(settings: AiSettings, request: CompletionRequest)
       }),
     },
     request.signal,
+    request.timeoutMs,
   );
   return extractCompletionText(protocol, body);
 }
