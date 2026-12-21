@@ -1,7 +1,7 @@
 {
   "name": "intentora",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.0.2",
   "description": "Sketch websites, attach behavior intent to every element, and generate page-by-page build prompts for AI coding tools.",
   "license": "MIT",
   "type": "module",
