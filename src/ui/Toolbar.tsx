@@ -1,5 +1,6 @@
 import { useT } from '../i18n';
 import { useEditor, type Tool } from '../store/projectStore';
+import { useUi } from '../store/uiStore';
 import { IconButton } from './controls';
 import { icons } from './icons';
 
@@ -22,6 +23,31 @@ export function Toolbar() {
   const canUndo = useEditor((state) => state.history.past.length > 0);
   const canRedo = useEditor((state) => state.history.future.length > 0);
   const { setTool, groupSelected, ungroupSelected, duplicateSelected, deleteSelected, undo, redo } = useEditor.getState();
+  const previewing = useUi((state) => state.previewing);
+  const { setPreviewing, replayPreview } = useUi.getState();
+
+  if (previewing) {
+    return (
+      <div
+        role="toolbar"
+        aria-label={t('tools.label')}
+        className="absolute top-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-signal/40 bg-ink-850/90 p-1 shadow-2xl shadow-black/50 backdrop-blur"
+      >
+        <IconButton label={t('preview.replay')} onClick={replayPreview} testId="preview-replay">
+          {icons.replay}
+        </IconButton>
+        <button
+          type="button"
+          onClick={() => setPreviewing(false)}
+          data-testid="preview-exit"
+          className="flex h-9 items-center gap-2 rounded-lg bg-signal px-3 text-sm font-semibold text-ink-950 hover:brightness-110"
+        >
+          {icons.stop}
+          {t('preview.exit')}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -53,6 +79,10 @@ export function Toolbar() {
       </IconButton>
       <IconButton label={t('tools.redo')} onClick={redo} disabled={!canRedo}>
         <span className="rtl:-scale-x-100">{icons.redo}</span>
+      </IconButton>
+      <Divider />
+      <IconButton label={t('preview.enter')} onClick={() => setPreviewing(true)} testId="preview-enter">
+        <span className="text-signal">{icons.play}</span>
       </IconButton>
     </div>
   );

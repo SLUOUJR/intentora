@@ -64,6 +64,27 @@ function siteMapSection(project: Project, pages: Page[]): string {
   return ['## Site map', '', '| # | Page | Route | Purpose |', '| --- | --- | --- | --- |', ...rows, ''].join('\n') + (pages.length < project.pages.length ? '\nOther routes exist in the project but are not part of this prompt.\n' : '');
 }
 
+function mermaidLabel(text: string): string {
+  return quote(text).replace(/["[\]{}()<>|]/g, '').slice(0, 60) || 'Untitled';
+}
+
+// A Mermaid graph renders in most Markdown viewers and gives the builder the
+// route structure at a glance.
+function flowSection(pages: Page[]): string {
+  const index = new Map(pages.map((page, position) => [page.id, `p${position + 1}`]));
+  const edges = pages.flatMap((page) =>
+    page.elements.flatMap((element) => {
+      const target = element.behavior.click.action === 'navigate' ? element.behavior.click.targetPageId : null;
+      const from = index.get(page.id);
+      const to = target ? index.get(target) : undefined;
+      return from && to ? [`  ${from} -->|"${mermaidLabel(element.name || element.text)}"| ${to}`] : [];
+    }),
+  );
+  if (edges.length === 0) return '';
+  const nodes = pages.map((page) => `  ${index.get(page.id) ?? ''}["${mermaidLabel(page.name)} ${page.path}"]`);
+  return ['## Navigation flow', '', '```mermaid', 'flowchart LR', ...nodes, ...edges, '```', ''].join('\n');
+}
+
 function elementDetail(element: CanvasElement, project: Project): string[] {
   const details: string[] = [];
   if (element.text.trim()) details.push(`Content: “${quote(element.text)}”`);
@@ -194,6 +215,7 @@ export function generatePrompt(project: Project, options: PromptOptions): string
     '',
     tokensSection(project),
     siteMapSection(project, pages),
+    ...[flowSection(pages)].filter(Boolean),
     ...pages.map((page) => pageSection(page, project.pages.indexOf(page), project)),
     checklistSection(project, pages),
     bullets(profile.closing),

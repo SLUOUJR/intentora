@@ -1,4 +1,8 @@
+import { isConfigured, useAiSettings } from '../../ai/settings';
+import { suggestBehavior } from '../../ai/tasks';
+import { useAiTask } from '../../ai/useAiTask';
 import { useT } from '../../i18n';
+import { BEHAVIOR_PRESETS, presetBehavior, type BehaviorPreset } from '../../model/presets';
 import {
   ANIMATIONS,
   APPEAR_TRIGGERS,
@@ -9,8 +13,69 @@ import {
   type Behavior,
   type CanvasElement,
 } from '../../model/schema';
-import { useEditor } from '../../store/projectStore';
-import { NumberInput, Section, SelectInput, TextInput } from '../controls';
+import { findPage, useEditor } from '../../store/projectStore';
+import { useUi } from '../../store/uiStore';
+import { Button, NumberInput, Section, SelectInput, TextInput } from '../controls';
+import { icons } from '../icons';
+
+function BehaviorTools({ element }: { element: CanvasElement }) {
+  const t = useT();
+  const clipboard = useUi((state) => state.behaviorClipboard);
+  const { copyBehavior, openAiSetup } = useUi.getState();
+  const aiReady = useAiSettings((state) => isConfigured(state.settings));
+  const { updateElement } = useEditor.getState();
+  const suggestTask = useAiTask();
+
+  const replaceBehavior = (behavior: Behavior) =>
+    updateElement(element.id, (draft) => {
+      draft.behavior = structuredClone(behavior);
+    });
+
+  const suggest = async () => {
+    if (!aiReady) {
+      openAiSetup();
+      return;
+    }
+    const { project, activePageId } = useEditor.getState();
+    const behavior = await suggestTask.run((signal) =>
+      suggestBehavior(useAiSettings.getState().settings, project, findPage(project, activePageId), element, signal),
+    );
+    if (behavior) replaceBehavior(behavior);
+  };
+
+  return (
+    <Section title={t('behavior.tools')}>
+      <SelectInput<BehaviorPreset | ''>
+        label={t('behavior.preset')}
+        value=""
+        options={[{ value: '', label: t('behavior.presetChoose') }, ...BEHAVIOR_PRESETS.map((value) => ({ value, label: t(`preset.${value}`) }))]}
+        onChange={(preset) => {
+          if (preset) replaceBehavior(presetBehavior(preset, element.behavior));
+        }}
+      />
+      <div className="flex flex-wrap gap-1.5">
+        <Button variant="outline" onClick={() => copyBehavior(element.behavior)}>
+          {icons.copy}
+          {t('behavior.copy')}
+        </Button>
+        <Button variant="outline" disabled={!clipboard} onClick={() => clipboard && replaceBehavior(clipboard)}>
+          {t('behavior.paste')}
+        </Button>
+      </div>
+      {suggestTask.running ? (
+        <Button onClick={suggestTask.cancel}>
+          {t('behavior.suggesting')} · {t('prompt.cancel')}
+        </Button>
+      ) : (
+        <Button variant="outline" onClick={() => void suggest()} testId="suggest-behavior">
+          <span className="text-signal">{icons.sparkle}</span>
+          {aiReady ? t('behavior.suggest') : t('ai.setUp')}
+        </Button>
+      )}
+      {suggestTask.state.status === 'error' && <p className="text-xs text-red-400">{t(suggestTask.state.message)}</p>}
+    </Section>
+  );
+}
 
 export function BehaviorPanel({ element }: { element: CanvasElement }) {
   const t = useT();
@@ -25,6 +90,7 @@ export function BehaviorPanel({ element }: { element: CanvasElement }) {
 
   return (
     <div data-testid="behavior-panel">
+      <BehaviorTools element={element} />
       <Section title={t('behavior.appear')}>
         <SelectInput
           label={t('behavior.trigger')}

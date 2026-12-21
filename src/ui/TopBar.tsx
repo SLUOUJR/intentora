@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { isConfigured, useAiSettings } from '../ai/settings';
 import { LOCALES, nextLocale, useLocaleStore, useT } from '../i18n';
 import type { Viewport } from '../model/schema';
 import { downloadText, parseProjectFile, projectFileName, serializeProject } from '../persistence/projectFile';
 import type { SaveStatus } from '../persistence/useAutosave';
+import { checkProject } from '../quality/check';
 import { useEditor } from '../store/projectStore';
+import { useUi } from '../store/uiStore';
 import { Button } from './controls';
 import { icons } from './icons';
 
@@ -13,7 +16,7 @@ function ViewportSwitch() {
   const t = useT();
   const viewport = useEditor((state) => state.viewport);
   const setViewport = useEditor((state) => state.setViewport);
-  const options: { value: Viewport; label: string; icon: React.ReactNode }[] = [
+  const options: { value: Viewport; label: string; icon: ReactNode }[] = [
     { value: 'desktop', label: t('topbar.desktop'), icon: icons.desktop },
     { value: 'mobile', label: t('topbar.mobile'), icon: icons.mobile },
   ];
@@ -54,9 +57,44 @@ function LanguageToggle() {
   );
 }
 
-export function TopBar({ saveStatus, onGenerate }: { saveStatus: SaveStatus; onGenerate: () => void }) {
+function CheckButton() {
+  const t = useT();
+  const project = useEditor((state) => state.project);
+  const open = useUi((state) => state.open);
+  const findings = useMemo(() => checkProject(project), [project]);
+  const blocking = findings.filter((finding) => finding.severity !== 'tip').length;
+  return (
+    <Button onClick={() => open('check')} testId="check">
+      {icons.shield}
+      <span className="hidden xl:inline">{t('topbar.check')}</span>
+      {blocking > 0 && (
+        <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[11px] font-bold text-ink-950 tabular-nums" aria-label={t('topbar.checkLabel', { count: blocking })}>
+          {blocking}
+        </span>
+      )}
+    </Button>
+  );
+}
+
+function AiButton() {
+  const t = useT();
+  const connected = useAiSettings((state) => isConfigured(state.settings));
+  const open = useUi((state) => state.open);
+  return (
+    <Button onClick={() => open('ai')} testId="ai-settings">
+      <span className="relative">
+        {icons.sparkle}
+        {connected && <span className="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-ink-900" title={t('topbar.aiConnected')} />}
+      </span>
+      <span className="hidden xl:inline">{t('topbar.ai')}</span>
+    </Button>
+  );
+}
+
+export function TopBar({ saveStatus }: { saveStatus: SaveStatus }) {
   const t = useT();
   const projectName = useEditor((state) => state.project.name);
+  const open = useUi((state) => state.open);
   const { loadProject, resetProject } = useEditor.getState();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -105,6 +143,8 @@ export function TopBar({ saveStatus, onGenerate }: { saveStatus: SaveStatus; onG
 
       <div className="flex items-center gap-1">
         <LanguageToggle />
+        <AiButton />
+        <CheckButton />
         <Button onClick={() => setConfirmingReset(true)}>{t('topbar.newProject')}</Button>
         <Button onClick={() => fileInputRef.current?.click()}>
           {icons.upload}
@@ -127,7 +167,7 @@ export function TopBar({ saveStatus, onGenerate }: { saveStatus: SaveStatus; onG
           {icons.download}
           <span className="hidden xl:inline">{t('topbar.export')}</span>
         </Button>
-        <Button variant="primary" onClick={onGenerate} testId="generate">
+        <Button variant="primary" onClick={() => open('prompt')} testId="generate">
           {icons.sparkle}
           {t('topbar.generate')}
         </Button>

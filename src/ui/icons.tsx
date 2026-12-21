@@ -175,6 +175,28 @@ export const icons = {
       <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
     </Icon>
   ),
+  play: (
+    <Icon>
+      <path d="M7 4.5v15l12-7.5z" />
+    </Icon>
+  ),
+  stop: (
+    <Icon>
+      <rect x="6" y="6" width="12" height="12" rx="1.5" />
+    </Icon>
+  ),
+  replay: (
+    <Icon>
+      <path d="M4 12a8 8 0 108-8 8.5 8.5 0 00-6 2.5L4 8" />
+      <path d="M4 3v5h5" />
+    </Icon>
+  ),
+  shield: (
+    <Icon>
+      <path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" />
+      <path d="M9 12l2 2 4-4" />
+    </Icon>
+  ),
   eye: (
     <Icon size={14}>
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />

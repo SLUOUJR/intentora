@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useEditor, type Tool } from '../store/projectStore';
+import { useUi } from '../store/uiStore';
 
 const TOOL_KEYS: Record<string, Tool> = { v: 'select', r: 'rect', t: 'text', i: 'image', l: 'line' };
 const NUDGE = 1;
@@ -15,8 +16,18 @@ export function useShortcuts(enabled: boolean): void {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTyping(event.target) || document.querySelector('dialog[open]')) return;
       const editor = useEditor.getState();
+      const ui = useUi.getState();
       const key = event.key.toLowerCase();
       const command = event.ctrlKey || event.metaKey;
+
+      if (!command && !event.altKey && key === 'p') {
+        ui.setPreviewing(!ui.previewing);
+        return;
+      }
+      if (ui.previewing) {
+        if (key === 'escape') ui.setPreviewing(false);
+        return;
+      }
 
       if (command && key === 'z') {
         event.preventDefault();

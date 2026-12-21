@@ -2,12 +2,19 @@ import type Konva from 'konva';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Group, Layer, Rect, Stage, Transformer } from 'react-konva';
 import { LOCALES, useLocaleStore, useT } from '../../i18n';
-import { VIEWPORT_WIDTH, type Frame, type ShapeKind } from '../../model/schema';
+import { VIEWPORT_WIDTH, type CanvasElement, type Frame, type ShapeKind } from '../../model/schema';
 import { hasBehavior } from '../../prompt/describe';
 import { findPage, useEditor } from '../../store/projectStore';
 import { IconButton } from '../controls';
 import { icons } from '../icons';
-import { ElementNode } from './ElementNode';
+import { useUi } from '../../store/uiStore';
+import { ElementNode, type PreviewState } from './ElementNode';
+
+const TOAST_MS = 2200;
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 const ARTBOARD_MARGIN = 48;
 // Leaves room for the floating toolbar above the artboard.
@@ -56,7 +63,10 @@ export function CanvasView() {
   const project = useEditor((state) => state.project);
   const activePageId = useEditor((state) => state.activePageId);
   const viewport = useEditor((state) => state.viewport);
-  const tool = useEditor((state) => state.tool);
+  const editorTool = useEditor((state) => state.tool);
+  const previewing = useUi((state) => state.previewing);
+  const previewRun = useUi((state) => state.previewRun);
+  const tool = previewing ? 'select' : editorTool;
   const selectedIds = useEditor((state) => state.selectedIds);
   const { select, addElement, moveElements, setFrame } = useEditor.getState();
   const page = findPage(project, activePageId);
@@ -84,18 +94,17 @@ export function CanvasView() {
     return () => observer.disconnect();
   }, []);
 
-  const fitZoom = useCallback(
-    () => Math.min(1, Math.max(MIN_ZOOM, (size.width - ARTBOARD_MARGIN * 2) / artboardWidth)),
-    [size.width, artboardWidth],
-  );
+  const fitZoom = () => Math.min(1, Math.max(MIN_ZOOM, (size.width - ARTBOARD_MARGIN * 2) / artboardWidth));
 
   const hasSize = size.width > 0;
   // Refit only when the artboard changes, not on every resize, so manual zoom sticks.
-  useEffect(() => {
-    if (!hasSize) return;
+  const artboardKey = `${viewport}:${activePageId}`;
+  const [fittedKey, setFittedKey] = useState<string | null>(null);
+  if (hasSize && fittedKey !== artboardKey) {
+    setFittedKey(artboardKey);
     setZoom(fitZoom());
     setScroll({ x: 0, y: 0 });
-  }, [viewport, activePageId, hasSize]);
+  }
 
   const contentWidth = artboardWidth * zoom;
   const offset: Point = {
@@ -121,9 +130,29 @@ export function CanvasView() {
     const transformer = transformerRef.current;
     if (!transformer) return;
     const nodes = selectedIds.map((id) => nodesRef.current.get(id)).filter((node): node is Konva.Group => Boolean(node));
-    transformer.nodes(tool === 'select' ? nodes : []);
+    transformer.nodes(tool === 'select' && !previewing ? nodes : []);
     transformer.getLayer()?.batchDraw();
-  }, [selectedIds, tool, page, viewport]);
+  }, [selectedIds, tool, page, viewport, previewing]);
+
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const handlePreviewAction = (element: CanvasElement) => {
+    const { action, target, targetPageId } = element.behavior.click;
+    if (action === 'none') return;
+    if (action === 'navigate') {
+      if (targetPageId && project.pages.some((candidate) => candidate.id === targetPageId)) {
+        useEditor.getState().setActivePage(targetPageId);
+        useUi.getState().replayPreview();
+      }
+      return;
+    }
+    setToast(t(`preview.${action}`, { target: target.trim() || t('preview.unset') }));
+  };
 
   const registerNode = useCallback((id: string, node: Konva.Group | null) => {
     if (node) nodesRef.current.set(id, node);
@@ -140,7 +169,7 @@ export function CanvasView() {
     const stage = event.target.getStage();
     if (!stage) return;
     const point = toArtboard(stage);
-    if (!point) return;
+    if (!point || previewing) return;
     if (tool !== 'select') {
       setDraft({ start: point, end: point, mode: 'draw' });
       return;
@@ -180,7 +209,7 @@ export function CanvasView() {
   };
 
   const handleElementPointerDown = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>, id: string) => {
-    if (tool !== 'select') return;
+    if (tool !== 'select' || previewing) return;
     event.cancelBubble = true;
     const additive = 'shiftKey' in event.evt && event.evt.shiftKey;
     if (additive) {
@@ -231,6 +260,7 @@ export function CanvasView() {
   };
 
   const handleEditText = (id: string) => {
+    if (previewing) return;
     select([id]);
     requestAnimationFrame(() => document.getElementById('element-text-input')?.focus());
   };
@@ -245,7 +275,15 @@ export function CanvasView() {
   };
 
   const draftFrame = draft ? (draft.mode === 'draw' && tool !== 'select' ? frameForShape(tool, draft.start, draft.end) : normalize(draft.start, draft.end)) : null;
-  const visibleElements = page.elements.filter((element) => element.frames[viewport]);
+  const reducedMotion = prefersReducedMotion();
+  const previewFor = (frame: Frame): PreviewState | null =>
+    previewing
+      ? { run: previewRun, inView: offset.y + frame.y * zoom < size.height * 0.92, reducedMotion, onAction: handlePreviewAction }
+      : null;
+  const visibleElements = page.elements.flatMap((element) => {
+    const frame = element.frames[viewport];
+    return frame ? [{ element, frame }] : [];
+  });
 
   return (
     <div
@@ -279,11 +317,11 @@ export function CanvasView() {
                 stroke="#222228"
                 strokeWidth={1 / zoom}
               />
-              {visibleElements.map((element) => (
+              {visibleElements.map(({ element, frame }) => (
                 <ElementNode
                   key={element.id}
                   element={element}
-                  frame={element.frames[viewport]!}
+                  frame={frame}
                   tokens={project.tokens}
                   direction={project.siteDirection}
                   uiDirection={LOCALES[locale].dir}
@@ -297,6 +335,7 @@ export function CanvasView() {
                   onDragEnd={handleDragEnd}
                   onTransformEnd={handleTransformEnd}
                   onEditText={handleEditText}
+                  preview={previewFor(frame)}
                 />
               ))}
               {draftFrame && (
@@ -325,6 +364,17 @@ export function CanvasView() {
             />
           </Layer>
         </Stage>
+      )}
+
+      {previewing && (
+        <p className="pointer-events-none absolute start-4 bottom-4 rounded-lg border border-signal/30 bg-ink-900/90 px-3 py-2 text-xs text-ink-200 backdrop-blur">
+          {t('preview.hint')}
+        </p>
+      )}
+      {toast && (
+        <p role="status" className="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 rounded-lg border border-ink-600 bg-ink-100 px-3 py-2 text-sm font-medium text-ink-950 shadow-xl" dir="auto">
+          {toast}
+        </p>
       )}
 
       {visibleElements.length === 0 && (

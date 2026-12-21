@@ -90,3 +90,17 @@ describe('layout reading order', () => {
     expect(names('rtl')).toEqual(['right', 'left']);
   });
 });
+
+describe('navigation flow', () => {
+  it('renders page links as a Mermaid flowchart', () => {
+    const project = createSampleProject();
+    const output = generatePrompt(project, { target: 'claudeCode', pageIds: project.pages.map((page) => page.id) });
+    expect(output).toContain('```mermaid\nflowchart LR\n  p1["Home /"]\n  p2["Menu /menu"]\n  p1 -->|"See the menu"| p2\n```');
+  });
+
+  it('omits the flow when no page links to another', () => {
+    const project = createSampleProject();
+    for (const page of project.pages) for (const element of page.elements) element.behavior.click.action = 'none';
+    expect(generatePrompt(project, { target: 'claudeCode', pageIds: project.pages.map((page) => page.id) })).not.toContain('mermaid');
+  });
+});

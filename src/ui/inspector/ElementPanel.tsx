@@ -153,13 +153,14 @@ export function ElementPanel({ element }: { element: CanvasElement }) {
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
                 className="sr-only"
-                onChange={async (event) => {
+                onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = '';
                   if (!file) return;
-                  const data = await readImage(file);
-                  setImageError(!data);
-                  if (data) updateElement(element.id, (draft) => void (draft.imageData = data));
+                  void readImage(file).then((data) => {
+                    setImageError(!data);
+                    if (data) updateElement(element.id, (draft) => void (draft.imageData = data));
+                  });
                 }}
               />
             </label>
