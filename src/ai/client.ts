@@ -1,0 +1,183 @@
+import { PROVIDERS, validateBaseUrl } from './providers';
+import type { AiSettings } from './settings';
+
+export type AiErrorKind = 'config' | 'auth' | 'rateLimit' | 'network' | 'server' | 'badResponse' | 'aborted' | 'timeout';
+
+export class AiError extends Error {
+  readonly kind: AiErrorKind;
+
+  constructor(kind: AiErrorKind, detail?: string) {
+    super(detail ? `${kind}: ${detail}` : kind);
+    this.kind = kind;
+  }
+}
+
+export interface CompletionRequest {
+  system: string;
+  user: string;
+  maxTokens?: number;
+  signal?: AbortSignal;
+}
+
+const REQUEST_TIMEOUT_MS = 120_000;
+const MAX_RESPONSE_CHARS = 200_000;
+const DEFAULT_MAX_TOKENS = 4096;
+
+function joinUrl(base: URL, path: string): string {
+  return `${base.href.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
+}
+
+function bearer(settings: AiSettings): Record<string, string> {
+  return settings.apiKey.trim() ? { Authorization: `Bearer ${settings.apiKey.trim()}` } : {};
+}
+
+function anthropicHeaders(settings: AiSettings): Record<string, string> {
+  return {
+    'x-api-key': settings.apiKey.trim(),
+    'anthropic-version': '2023-06-01',
+    // Required by Anthropic for requests made directly from a browser with the user's own key.
+    'anthropic-dangerous-direct-browser-access': 'true',
+  };
+}
+
+async function send(url: string, init: RequestInit, signal?: AbortSignal): Promise<unknown> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(new AiError('timeout')), REQUEST_TIMEOUT_MS);
+  const forwardAbort = () => controller.abort(new AiError('aborted'));
+  signal?.addEventListener('abort', forwardAbort, { once: true });
+
+  let response: Response;
+  try {
+    response = await fetch(url, { ...init, signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+  } catch {
+    const reason: unknown = controller.signal.reason;
+    throw reason instanceof AiError ? reason : new AiError('network');
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', forwardAbort);
+  }
+
+  if (response.status === 401 || response.status === 403) throw new AiError('auth', String(response.status));
+  if (response.status === 429) throw new AiError('rateLimit');
+  if (!response.ok) throw new AiError('server', String(response.status));
+  try {
+    return await response.json();
+  } catch {
+    throw new AiError('badResponse');
+  }
+}
+
+function requireBase(settings: AiSettings): URL {
+  const base = validateBaseUrl(settings.baseUrl);
+  if (!base || !settings.model.trim()) throw new AiError('config');
+  if (PROVIDERS[settings.providerId].requiresKey && !settings.apiKey.trim()) throw new AiError('config');
+  return base;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function textParts(parts: unknown, key: string): string {
+  return asArray(parts)
+    .map((part) => asRecord(part)[key])
+    .filter((text): text is string => typeof text === 'string')
+    .join('');
+}
+
+export function extractCompletionText(protocol: 'openai' | 'anthropic' | 'gemini', body: unknown): string {
+  const root = asRecord(body);
+  let text: string;
+  if (protocol === 'openai') {
+    const message = asRecord(asRecord(asArray(root.choices)[0]).message);
+    text = typeof message.content === 'string' ? message.content : textParts(message.content, 'text');
+  } else if (protocol === 'anthropic') {
+    text = textParts(root.content, 'text');
+  } else {
+    text = textParts(asRecord(asRecord(asArray(root.candidates)[0]).content).parts, 'text');
+  }
+  if (!text.trim()) throw new AiError('badResponse');
+  return text.slice(0, MAX_RESPONSE_CHARS);
+}
+
+export async function complete(settings: AiSettings, request: CompletionRequest): Promise<string> {
+  const base = requireBase(settings);
+  const { protocol } = PROVIDERS[settings.providerId];
+  const model = settings.model.trim();
+  const maxTokens = request.maxTokens ?? DEFAULT_MAX_TOKENS;
+  const json = { 'Content-Type': 'application/json' };
+
+  if (protocol === 'anthropic') {
+    const body = await send(
+      joinUrl(base, 'messages'),
+      {
+        method: 'POST',
+        headers: { ...json, ...anthropicHeaders(settings) },
+        body: JSON.stringify({ model, max_tokens: maxTokens, system: request.system, messages: [{ role: 'user', content: request.user }] }),
+      },
+      request.signal,
+    );
+    return extractCompletionText(protocol, body);
+  }
+
+  if (protocol === 'gemini') {
+    const body = await send(
+      joinUrl(base, `models/${encodeURIComponent(model)}:generateContent`),
+      {
+        method: 'POST',
+        headers: { ...json, 'x-goog-api-key': settings.apiKey.trim() },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: request.system }] },
+          contents: [{ role: 'user', parts: [{ text: request.user }] }],
+          generationConfig: { maxOutputTokens: maxTokens },
+        }),
+      },
+      request.signal,
+    );
+    return extractCompletionText(protocol, body);
+  }
+
+  const body = await send(
+    joinUrl(base, 'chat/completions'),
+    {
+      method: 'POST',
+      headers: { ...json, ...bearer(settings) },
+      body: JSON.stringify({
+        model,
+        // OpenAI's reasoning models reject max_tokens; other compatible servers expect it.
+        [settings.providerId === 'openai' ? 'max_completion_tokens' : 'max_tokens']: maxTokens,
+        messages: [
+          { role: 'system', content: request.system },
+          { role: 'user', content: request.user },
+        ],
+      }),
+    },
+    request.signal,
+  );
+  return extractCompletionText(protocol, body);
+}
+
+export async function listModels(settings: AiSettings, signal?: AbortSignal): Promise<string[]> {
+  const base = validateBaseUrl(settings.baseUrl);
+  if (!base) throw new AiError('config');
+  const { protocol } = PROVIDERS[settings.providerId];
+  const headers =
+    protocol === 'anthropic' ? anthropicHeaders(settings) : protocol === 'gemini' ? { 'x-goog-api-key': settings.apiKey.trim() } : bearer(settings);
+  const body = asRecord(await send(joinUrl(base, protocol === 'anthropic' ? 'models?limit=100' : 'models'), { headers }, signal));
+
+  const ids =
+    protocol === 'gemini'
+      ? asArray(body.models)
+          .map(asRecord)
+          .filter((model) => asArray(model.supportedGenerationMethods).includes('generateContent'))
+          .map((model) => (typeof model.name === 'string' ? model.name.replace(/^models\//, '') : ''))
+      : asArray(body.data).map((model) => {
+          const id = asRecord(model).id;
+          return typeof id === 'string' ? id : '';
+        });
+  return [...new Set(ids.filter(Boolean))].sort();
+}
