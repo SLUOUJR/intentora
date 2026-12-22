@@ -1,5 +1,5 @@
 @echo off
-rem Stops whatever start.cmd launched by freeing the dev server port.
+rem Stops whatever start.cmd launched by freeing the server port.
 setlocal
 set PORT=5173
 set FOUND=

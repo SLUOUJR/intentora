@@ -2,7 +2,7 @@ import type Konva from 'konva';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Group, Layer, Rect, Stage, Transformer } from 'react-konva';
 import { LOCALES, useLocaleStore, useT } from '../../i18n';
-import { VIEWPORT_WIDTH, type CanvasElement, type Frame, type ShapeKind } from '../../model/schema';
+import { fontSizeFor, VIEWPORT_WIDTH, type CanvasElement, type Frame, type ShapeKind } from '../../model/schema';
 import { hasBehavior } from '../../prompt/describe';
 import { findPage, useEditor } from '../../store/projectStore';
 import { IconButton } from '../controls';
@@ -21,7 +21,8 @@ const ARTBOARD_MARGIN = 48;
 // Leaves room for the floating toolbar: above the artboard on desktop, below it
 // on phones.
 const ARTBOARD_TOP = 88;
-const COMPACT_ARTBOARD_TOP = 24;
+// Leaves room for the zoom control in the top corner.
+const COMPACT_ARTBOARD_TOP = 76;
 const COMPACT_ARTBOARD_BOTTOM = 112;
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
@@ -215,7 +216,6 @@ export function CanvasView() {
     const gesture = gestureRef.current;
     const container = containerRef.current;
     if (!gesture || !container) return false;
-    event.preventDefault();
     if (gesture.kind === 'pan') {
       const touch = event.touches.item(0);
       if (!touch) return true;
@@ -240,7 +240,6 @@ export function CanvasView() {
   const handleStagePointerDown = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     const stage = event.target.getStage();
     if (!stage) return;
-    if (isTouch(event.evt) && event.evt.touches.length >= 2 && startPinch(event.evt)) return;
     const point = toArtboard(stage);
     if (!point || previewing) return;
     if (tool !== 'select') {
@@ -294,9 +293,15 @@ export function CanvasView() {
 
   const handleElementPointerDown = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>, id: string) => {
     if (tool !== 'select' || previewing) return;
-    // A second finger belongs to the pinch gesture, not to the element under it.
-    if (isTouch(event.evt) && event.evt.touches.length >= 2) return;
     event.cancelBubble = true;
+    // On a phone the first tap only selects; the finger then scrolls the canvas,
+    // so a swipe never drags an element by accident.
+    if (isTouch(event.evt) && !selectedIds.includes(id)) {
+      select([id]);
+      const pointer = event.target.getStage()?.getPointerPosition();
+      if (pointer) gestureRef.current = { kind: 'pan', pointer, scroll };
+      return;
+    }
     const additive = 'shiftKey' in event.evt && event.evt.shiftKey;
     if (additive) {
       select(selectedIds.includes(id) ? selectedIds.filter((selected) => selected !== id) : [...selectedIds, id]);
@@ -308,11 +313,6 @@ export function CanvasView() {
   // Dragging one selected element moves the whole selection; the store is only
   // updated on drop so a drag is a single undo step.
   const handleDragStart = (id: string) => {
-    // The first finger of a pinch can land on an element; the pinch wins.
-    if (gestureRef.current?.kind === 'pinch') {
-      nodesRef.current.get(id)?.stopDrag();
-      return;
-    }
     const ids = useEditor.getState().selectedIds.includes(id) ? useEditor.getState().selectedIds : [id];
     const origins = new Map<string, Point>();
     for (const elementId of ids) {
@@ -385,6 +385,20 @@ export function CanvasView() {
       ref={containerRef}
       className={`relative h-full w-full touch-none overflow-hidden bg-ink-950 [background-image:radial-gradient(var(--color-ink-800)_1px,transparent_1px)] [background-size:20px_20px] ${tool === 'select' ? '' : 'cursor-crosshair'}`}
       data-testid="canvas"
+      // Pinches are taken before Konva sees them; otherwise it starts dragging
+      // the element under a finger and swallows the rest of the gesture.
+      onTouchStartCapture={(event) => {
+        if (event.nativeEvent.touches.length >= 2 && startPinch(event.nativeEvent)) event.stopPropagation();
+      }}
+      onTouchMoveCapture={(event) => {
+        if (gestureRef.current?.kind === 'pinch' && moveGesture(event.nativeEvent)) event.stopPropagation();
+      }}
+      onTouchEndCapture={(event) => {
+        if (gestureRef.current?.kind === 'pinch' && event.nativeEvent.touches.length === 0) gestureRef.current = null;
+      }}
+      onTouchCancelCapture={() => {
+        gestureRef.current = null;
+      }}
       aria-label={t('tools.label')}
     >
       {hasSize && (
@@ -417,12 +431,13 @@ export function CanvasView() {
                   key={element.id}
                   element={element}
                   frame={frame}
+                  fontSize={fontSizeFor(element.style, viewport)}
                   tokens={project.tokens}
                   direction={project.siteDirection}
                   uiDirection={LOCALES[locale].dir}
                   componentLabel={element.component === 'shape' ? null : t(`component.${element.component}`)}
                   hasBehavior={hasBehavior(element, project)}
-                  draggable={tool === 'select'}
+                  draggable={tool === 'select' && (!compact || selectedIds.includes(element.id))}
                   registerNode={registerNode}
                   onPointerDown={handleElementPointerDown}
                   onDragStart={handleDragStart}

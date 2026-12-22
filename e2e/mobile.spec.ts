@@ -26,6 +26,7 @@ test.describe('desktop onboarding', () => {
 
   test('shows the version and its release notes', async ({ page }) => {
     await resetApp(page);
+    await page.getByTestId('account-menu').click();
     await page.getByTestId('version').click();
     await expect(page.getByTestId('whats-new')).toContainText(`What’s new in v${appVersion}`);
     await page.getByTestId('whats-new-close').click();

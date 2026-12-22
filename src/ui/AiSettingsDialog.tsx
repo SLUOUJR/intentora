@@ -5,7 +5,8 @@ import { useAiSettings, type AiSettings } from '../ai/settings';
 import { useAiTask } from '../ai/useAiTask';
 import { useT } from '../i18n';
 import { Button, SelectInput, TextInput } from './controls';
-import { Modal } from './Modal';
+import { icons } from './icons';
+import { Modal, ModalHeader } from './Modal';
 
 export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -45,21 +46,16 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
     <Modal labelledBy="ai-title" onClose={onClose} className="w-[min(560px,94vw)]" testId="ai-dialog">
       <form
         method="dialog"
-        className="flex flex-col"
+        className="flex min-h-0 flex-1 flex-col"
         onSubmit={(event) => {
           event.preventDefault();
           save(draft);
           onClose();
         }}
       >
-        <header className="border-b border-ink-800 px-5 py-4">
-          <h2 id="ai-title" className="text-base font-semibold">
-            {t('ai.title')}
-          </h2>
-          <p className="mt-1 text-sm text-ink-400">{t('ai.intro')}</p>
-        </header>
+        <ModalHeader id="ai-title" title={t('ai.title')} description={t('ai.intro')} icon={icons.sparkle} onClose={onClose} />
 
-        <div className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto px-5 py-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5 md:max-h-[65vh]">
           <SelectInput
             label={t('ai.provider')}
             value={draft.providerId}
@@ -113,6 +109,14 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
           <p className="rounded-lg border border-ink-700 bg-ink-850 px-3 py-2.5 text-xs leading-relaxed text-ink-300">
             {draft.rememberKey ? t('ai.privacyLocal') : t('ai.privacySession')}
           </p>
+          {'keyUrl' in preset && (
+            <p className="text-xs leading-relaxed text-ink-400">
+              {t('ai.keyWhere')}{' '}
+              <a href={preset.keyUrl} target="_blank" rel="noopener noreferrer" className="text-signal underline-offset-2 hover:underline" dir="ltr">
+                {new URL(preset.keyUrl).host}
+              </a>
+            </p>
+          )}
 
           <div aria-live="polite" className="min-h-5 text-sm">
             {taskError && <p className="text-red-400">{t(taskError)}</p>}
@@ -121,7 +125,7 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <footer className="flex flex-wrap items-center gap-2 border-t border-ink-800 px-5 py-3">
-          <Button variant="outline" onClick={() => void testConnection()} disabled={testTask.running}>
+          <Button variant="outline" onClick={() => void testConnection()} disabled={testTask.running} testId="ai-test">
             {testTask.running ? t('ai.testing') : t('ai.test')}
           </Button>
           {saved.apiKey && (

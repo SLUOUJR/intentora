@@ -29,7 +29,7 @@ export function Toolbar() {
   const compact = useCompactLayout();
   // Floats above the artboard on desktop and sits within thumb reach on phones.
   const placement = compact
-    ? 'bottom-3 left-1/2 max-w-[calc(100%-1rem)] -translate-x-1/2 overflow-x-auto [&_button]:size-8'
+    ? 'bottom-3 left-1/2 max-w-[calc(100%-1rem)] -translate-x-1/2 overflow-x-auto [&_button[aria-label]]:size-8'
     : 'top-4 left-1/2 -translate-x-1/2';
 
   if (previewing) {

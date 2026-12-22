@@ -82,6 +82,9 @@ export const elementStyleSchema = z.object({
   stroke: hexColor.nullable(),
   textColor: hexColor,
   fontSize: z.number().int().min(6).max(400),
+  // Phones usually need smaller type; null means the same size as on desktop.
+  // Defaulted so files saved before this field existed still load.
+  mobileFontSize: z.number().int().min(6).max(400).nullable().default(null),
   radius: z.number().int().min(0).max(1000),
 });
 
@@ -151,6 +154,10 @@ export const projectSchema = z.object({
 });
 
 export type Viewport = z.infer<typeof viewportSchema>;
+
+export function fontSizeFor(style: { fontSize: number; mobileFontSize: number | null }, viewport: Viewport): number {
+  return viewport === 'mobile' && style.mobileFontSize !== null ? style.mobileFontSize : style.fontSize;
+}
 export type Frame = z.infer<typeof frameSchema>;
 export type Behavior = z.infer<typeof behaviorSchema>;
 export type ElementStyle = z.infer<typeof elementStyleSchema>;

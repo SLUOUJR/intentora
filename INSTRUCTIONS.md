@@ -9,27 +9,38 @@ Working rules for anyone, human or tool, changing this repository.
 3. Desktop and mobile are two views of the same element, not two copies.
 4. Prompts are deterministic: the same project always produces the same text.
 5. Arabic and RTL are first-class in both the interface and the output.
-6. Local-first: no accounts and no server. The only network calls are optional AI requests the user configures.
+6. Self-contained: the server and its SQLite database run with the app, with no external service. The only outside network calls are optional AI requests the user configures.
 7. AI is an assistant, never a requirement: every feature that uses a model has a deterministic path without one.
 
 ## Architecture
 
 ```
+server/         Node server: accounts, sessions, projects, build previews, static files
 src/
   model/        zod schemas (source of truth for types and import validation), factories, component heuristics, sample project
   store/        Zustand editor store: project, selection, viewport, tool, undo history
-  persistence/  IndexedDB autosave (Dexie) and JSON import/export
+  api/          typed client for the server API and the auth store
+  persistence/  autosave to the server, JSON import/export, and the pre-0.0.3 IndexedDB store (read once to migrate)
   prompt/       layout analysis, behavior descriptions, per-tool profiles, prompt generator
   quality/      deterministic spec check (gaps, contrast, tap targets) and health score
   ai/           provider presets, fetch-based client for three wire protocols, key storage, AI tasks
   i18n/         locale registry and one messages file per language
-  ui/           React components: top bar, sidebar, canvas (Konva), inspector, prompt dialog
-e2e/            Playwright tests for the core flow
+  ui/           React components: auth and projects pages, editor, canvas (Konva), inspector, dialogs
+e2e/            Playwright tests, run against a production build with a temporary database
 ```
 
 - Geometry lives in `element.frames.desktop` and `element.frames.mobile`; `null` means hidden on that viewport.
 - Every edit goes through `useEditor().mutate`, which clones the project, records undo history, and coalesces rapid edits that share a key.
 - Nesting in the prompt is inferred from geometry: an element fully inside a larger rectangle or image becomes its child.
+
+### Server
+
+- `node:http` and `node:sqlite` only, so installing needs no native build. `npm run build` compiles `server/` to `build/`; in development `vite.config.ts` mounts the same handler inside Vite.
+- Schema changes are appended to `MIGRATIONS` in `server/db.ts` and never edited once released.
+- SQLite has no row-level security, so every project query filters by `user_id`. Keep that true for any new table that holds user data.
+- State-changing requests need the `x-intentora` header and a JSON body, which a cross-site form cannot send.
+- Setup only works while there are no accounts. The server binds to loopback by default so nobody else on the network can claim it first.
+- Project ids are assigned by the server, and a stored project is validated with the same zod schema the editor uses.
 
 ### Canvas library
 
@@ -41,7 +52,7 @@ Konva (MIT) was chosen over the tldraw SDK because tldraw requires a license key
 - No SDKs: `src/ai/client.ts` uses `fetch` with a timeout, cancellation, `credentials: 'omit'` and no referrer.
 - Keys live in `sessionStorage` (default) or `localStorage` when the user opts in, under `intentora.ai.key`, separate from project data. Never log a key, put it in a URL, or include it in an error message.
 - Treat model output as untrusted: parse structured replies with zod (`src/ai/tasks.ts`) and render text through React only.
-- Built sites (`buildSite`) are previewed only through `sandboxDocument` (`src/ui/sandbox.ts`) in an iframe with `sandbox="allow-scripts"` and no `allow-same-origin`. The injected policy comes first in the document and blocks all network access. A `srcdoc` frame also inherits the host page's CSP, so under the strict policy in `public/_headers` the preview's own scripts are blocked; the HTML and CSS still render and the downloaded file runs normally.
+- Built sites (`buildSite`) are previewed only through `sandboxDocument` (`src/ui/sandbox.ts`) in an iframe with `sandbox="allow-scripts"` and no `allow-same-origin`. The injected policy comes first in the document and blocks all network access. The page is served from `/preview/:id` under its own policy, because a `srcdoc` frame inherits the editor's CSP and its scripts would not run. Previews are kept in memory for an hour and only their owner can open them.
 
 ## Layout and onboarding
 
@@ -71,11 +82,12 @@ Add an entry to `PROMPT_TARGETS` and `TARGET_PROFILES` in `src/prompt/targets.ts
 
 ## Security rules
 
-- No secrets in the repository. The app needs no environment variables today; if one is added, document it in `.env.example`.
+- No secrets in the repository. The app needs none; its optional settings (`PORT`, `HOST`, `INTENTORA_DATA_DIR`) are listed in the README. `data/` holds accounts and projects and is never committed.
+- Passwords are hashed with scrypt and only the hash of a session token is stored. Error responses stay generic; details go to the server log.
 - Imported files are size-limited and validated with the zod schema before reaching the store; stored data is re-validated on load.
 - Uploaded images must be PNG, JPEG, WebP or GIF data URLs under 2 MB. SVG is rejected because it can carry scripts.
 - User text is rendered through React or the canvas, never as HTML. Do not introduce `dangerouslySetInnerHTML`.
-- `public/_headers` sets a strict Content Security Policy for static hosting; `connect-src` allows HTTPS and loopback so user-chosen AI endpoints work.
+- `server/app.ts` sends a strict Content Security Policy; `connect-src` allows HTTPS and loopback so user-chosen AI endpoints work.
 - AI base URLs must be HTTPS or loopback; URLs with credentials, query strings or fragments are rejected.
 
 ## Before opening a pull request

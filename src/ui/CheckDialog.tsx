@@ -8,7 +8,7 @@ import { findPage, useEditor } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { Button } from './controls';
 import { icons } from './icons';
-import { Modal } from './Modal';
+import { Modal, ModalFooter, ModalHeader } from './Modal';
 
 const SEVERITY_STYLE: Record<Severity, string> = {
   error: 'border-red-800/70 bg-red-950/60 text-red-300',
@@ -67,17 +67,18 @@ export function CheckDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal labelledBy="check-title" onClose={onClose} className="h-[min(760px,90vh)] w-[min(640px,94vw)]" testId="check-dialog">
-      <header className="flex items-start gap-4 border-b border-ink-800 px-5 py-4">
-        <div className="me-auto">
-          <h2 id="check-title" className="text-base font-semibold">
-            {t('check.title')}
-          </h2>
-          <p className="mt-1 text-sm text-ink-400">{t('check.intro')}</p>
-        </div>
-        <p className={`text-sm font-semibold tabular-nums ${scoreTone(score)}`} data-testid="health-score">
-          {t('check.score', { score })}
-        </p>
-      </header>
+      <ModalHeader
+        id="check-title"
+        title={t('check.title')}
+        description={t('check.intro')}
+        icon={icons.shield}
+        onClose={onClose}
+        aside={
+          <p className={`whitespace-nowrap rounded-md border border-ink-700 px-2 py-1 text-sm font-semibold tabular-nums ${scoreTone(score)}`} data-testid="health-score">
+            {t('check.score', { score })}
+          </p>
+        }
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {findings.length === 0 ? (
@@ -127,9 +128,7 @@ export function CheckDialog({ onClose }: { onClose: () => void }) {
         )}
       </div>
 
-      <footer className="flex flex-wrap items-center gap-2 border-t border-ink-800 px-5 py-3">
-        {reviewTask.state.status === 'error' && <p className="text-xs text-red-400">{t(reviewTask.state.message)}</p>}
-        <span className="me-auto" />
+      <ModalFooter status={reviewTask.state.status === 'error' && <span className="text-red-400">{t(reviewTask.state.message)}</span>}>
         {reviewTask.running ? (
           <Button onClick={reviewTask.cancel}>
             {t('check.aiReviewing')} · {t('prompt.cancel')}
@@ -141,7 +140,7 @@ export function CheckDialog({ onClose }: { onClose: () => void }) {
           </Button>
         )}
         <Button onClick={onClose}>{t('check.close')}</Button>
-      </footer>
+      </ModalFooter>
     </Modal>
   );
 }

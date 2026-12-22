@@ -148,6 +148,7 @@ function coverCrop(image: HTMLImageElement, frame: Frame) {
 interface ElementNodeProps {
   element: CanvasElement;
   frame: Frame;
+  fontSize: number;
   tokens: DesignTokens;
   direction: 'ltr' | 'rtl';
   uiDirection: 'ltr' | 'rtl';
@@ -167,6 +168,7 @@ interface ElementNodeProps {
 export function ElementNode({
   element,
   frame,
+  fontSize,
   tokens,
   direction,
   uiDirection,
@@ -222,7 +224,7 @@ export function ElementNode({
   };
   const { style } = element;
   const isLine = element.shape === 'line';
-  const fontFamily = `${style.fontSize >= 28 ? tokens.fonts.heading : tokens.fonts.body}, Inter, 'Noto Sans Arabic', system-ui, sans-serif`;
+  const fontFamily = `${fontSize >= 28 ? tokens.fonts.heading : tokens.fonts.body}, Inter, 'Noto Sans Arabic', system-ui, sans-serif`;
   const align = element.shape === 'text' ? (direction === 'rtl' ? 'right' : 'left') : 'center';
 
   return (
@@ -294,9 +296,9 @@ export function ElementNode({
           width={frame.width}
           height={frame.height}
           padding={element.shape === 'text' ? 0 : 12}
-          fontSize={style.fontSize}
+          fontSize={fontSize}
           fontFamily={fontFamily}
-          fontStyle={style.fontSize >= 28 ? '600' : 'normal'}
+          fontStyle={fontSize >= 28 ? '600' : 'normal'}
           lineHeight={1.25}
           fill={style.textColor}
           align={align}

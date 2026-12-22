@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stops the dev server started by start.sh.
+# Stops the server started by start.sh.
 set -euo pipefail
 cd "$(dirname "$0")"
 

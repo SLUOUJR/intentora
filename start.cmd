@@ -1,12 +1,17 @@
 @echo off
-rem Starts the Intentora dev server in its own minimized window.
+rem Builds Intentora and starts its server in a minimized window.
 setlocal
 cd /d "%~dp0"
-set PORT=5173
+if not defined PORT set PORT=5173
 
 netstat -ano | findstr /r /c:"127.0.0.1:%PORT% .*LISTENING" /c:"\[::1\]:%PORT% .*LISTENING" /c:"0.0.0.0:%PORT% .*LISTENING" /c:"\[::\]:%PORT% .*LISTENING" >nul && (
-  echo Intentora is already running at http://localhost:%PORT%
+  echo Port %PORT% is already in use. If this is an older Intentora, run stop.cmd first, then start.cmd.
   exit /b 0
+)
+
+node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)" || (
+  echo Intentora needs Node.js 22.13 or newer: https://nodejs.org
+  exit /b 1
 )
 
 if not exist node_modules (
@@ -14,5 +19,11 @@ if not exist node_modules (
   call npm ci || exit /b 1
 )
 
-start "Intentora" /min cmd /c "node_modules\.bin\vite.cmd --port %PORT% --strictPort > .intentora.log 2>&1"
+echo Building...
+call npm run build > .intentora.log 2>&1 || (
+  echo The build failed; check .intentora.log
+  exit /b 1
+)
+
+start "Intentora" /min cmd /c "node --disable-warning=ExperimentalWarning build\server\server\index.js > .intentora.log 2>&1"
 echo Intentora is starting at http://localhost:%PORT% (logs: .intentora.log)

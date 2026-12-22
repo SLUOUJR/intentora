@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { applyComponent, suggestComponent } from '../../model/components';
-import { COMPONENT_TYPES, VIEWPORTS, type CanvasElement, type Frame } from '../../model/schema';
+import { COMPONENT_TYPES, fontSizeFor, VIEWPORTS, type CanvasElement, type Frame } from '../../model/schema';
 import { findPage, useEditor } from '../../store/projectStore';
 import { Button, ColorInput, NumberInput, Section, SelectInput, TextInput } from '../controls';
 import { icons } from '../icons';
@@ -116,7 +116,26 @@ export function ElementPanel({ element }: { element: CanvasElement }) {
         {showsText && (
           <>
             <ColorInput label={t('inspector.textColor')} value={element.style.textColor} onChange={(value) => value && edit('textColor', (draft) => void (draft.style.textColor = value))} />
-            <NumberInput label={t('inspector.fontSize')} value={element.style.fontSize} min={6} max={400} onChange={(value) => edit('fontSize', (draft) => void (draft.style.fontSize = value))} />
+            {viewport === 'mobile' ? (
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <NumberInput
+                    label={t('inspector.fontSizeMobile')}
+                    value={fontSizeFor(element.style, 'mobile')}
+                    min={6}
+                    max={400}
+                    onChange={(value) => edit('fontSize', (draft) => void (draft.style.mobileFontSize = value))}
+                  />
+                </div>
+                {element.style.mobileFontSize !== null && (
+                  <button type="button" className="h-8 shrink-0 rounded-md px-2 text-xs text-ink-400 hover:bg-ink-800 hover:text-ink-100" onClick={() => edit('fontSize', (draft) => void (draft.style.mobileFontSize = null))}>
+                    {t('inspector.sameAsDesktop')}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <NumberInput label={t('inspector.fontSize')} value={element.style.fontSize} min={6} max={400} onChange={(value) => edit('fontSize', (draft) => void (draft.style.fontSize = value))} />
+            )}
           </>
         )}
         {(element.shape === 'rect' || element.shape === 'image') && (

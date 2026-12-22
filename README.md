@@ -30,7 +30,9 @@ Sketch-to-code tools turn a static picture into markup, but the behavior gets lo
 - **Build with AI**: turn the whole design into one complete HTML file, every page and behavior included, with a live preview, copy and download. The preview runs in a sandboxed frame with no network access.
 - **Works on phones**: under 768px the editor switches to a phone layout with a full-screen canvas, tools at the bottom, slide-up panels for pages, layers and the inspector, and pinch to zoom.
 - **Guided tour**: on first visit, callouts with arrows point at each part of the editor. Replay it any time from the help button or *Guide*.
-- **Local-first**: no account and no server. Projects are saved in your browser (IndexedDB) and can be exported and imported as JSON files.
+- **Self-hosted with accounts**: sign in and keep every project in a SQLite database that ships with the app, so the same work opens on your computer and your phone. No external service is involved, and projects can be exported and imported as JSON files.
+
+![Projects page](docs/screenshots/projects.png)
 
 ![Behavior panel](docs/screenshots/behavior.png)
 
@@ -54,7 +56,7 @@ For the whole project: language and direction rules, stack and workflow guidance
 
 AI features are off until you open **AI** in the top bar and choose a provider, model and key.
 
-- Requests go directly from your browser to the provider you choose; there is no Intentora server in between.
+- Requests go directly from your browser to the provider you choose; they do not pass through the Intentora server.
 - By default the key lives in this tab's session storage and is cleared when the tab closes. Tick *Remember the key on this device* to keep it in local storage instead. **Forget key** removes it.
 - Keys are never written into project files or exports.
 - Only `https://` endpoints are accepted, plus `http://localhost` for local models. For Ollama, allow the app's origin with `OLLAMA_ORIGINS`.
@@ -66,16 +68,32 @@ AI features are off until you open **AI** in the top bar and choose a provider, 
 
 ## Getting started
 
-Requirements: Node.js 20 or newer.
+Requirements: Node.js 22.13 or newer. There is no database to install; Intentora uses the SQLite engine built into Node.js.
 
 ```bash
 git clone https://github.com/SLUOUJR/intentora.git
 cd intentora
-./start.sh   # installs dependencies on first run and serves http://localhost:5173
+./start.sh   # installs dependencies on first run, builds, and serves http://localhost:5173
 ./stop.sh    # stops the server
 ```
 
-On Windows, use `start.cmd` and `stop.cmd`, or run `npm ci` and `npm run dev` directly.
+On Windows, use `start.cmd` and `stop.cmd`.
+
+The first visit asks you to create the owner account, so open it yourself before sharing the address. A project saved in the browser by an earlier version is copied to your account the first time you sign in from that browser.
+
+### Data and configuration
+
+Accounts and projects live in `data/intentora.db`. To back up, stop the server and copy the `data` folder.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `5173` | Port to listen on |
+| `HOST` | `127.0.0.1` | Interface to listen on |
+| `INTENTORA_DATA_DIR` | `data` | Folder that holds the database |
+
+The server listens on this computer only. To use it from a phone, put a private proxy in front of it, such as `tailscale serve`, rather than opening it to the whole network. It speaks plain HTTP, so anything beyond a trusted, encrypted network needs an HTTPS proxy.
+
+Forgot the password? Run `npm run reset-password` on the computer that runs Intentora, after it has been started at least once.
 
 ### Keyboard shortcuts
 
@@ -92,15 +110,16 @@ On Windows, use `start.cmd` and `stop.cmd`, or run `npm ci` and `npm run dev` di
 ## Development
 
 ```bash
-npm run dev        # dev server
+npm run dev        # interface and API with hot reload
 npm run lint       # ESLint (strict, type-aware)
 npm run typecheck  # TypeScript
-npm test           # unit tests (Vitest)
-npm run test:e2e   # end-to-end flow: sketch, add behavior, generate (Playwright)
-npm run build      # production build in dist/
+npm test           # unit and API tests (Vitest)
+npm run test:e2e   # end-to-end tests against a production build (Playwright)
+npm run build      # interface in dist/, server in build/
+npm start          # run the production build
 ```
 
-Stack: Vite, React, TypeScript, Konva, Zustand, Dexie, zod and Tailwind CSS. See [INSTRUCTIONS.md](INSTRUCTIONS.md) for the architecture and project conventions, and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
+Stack: Vite, React, TypeScript, Konva, Zustand, zod, Tailwind CSS, and a small Node.js server on `node:http` and `node:sqlite`. See [INSTRUCTIONS.md](INSTRUCTIONS.md) for the architecture and project conventions, and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
 
 ## Roadmap
 

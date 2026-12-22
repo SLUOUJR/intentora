@@ -44,6 +44,7 @@ test('sketch a button, give it behavior, and generate a prompt', async ({ page }
 
 test('switches the interface to Arabic with right-to-left layout', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await page.getByTestId('account-menu').click();
   await page.getByTestId('language-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
@@ -52,11 +53,12 @@ test('switches the interface to Arabic with right-to-left layout', async ({ page
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 });
 
-test('keeps the project after a reload', async ({ page }) => {
+test('saves the project to the server and keeps it after a reload', async ({ page }) => {
+  const status = page.getByTestId('save-status');
   await page.getByRole('button', { name: 'Add page' }).click();
   await expect(page.getByText('Page 3')).toBeVisible();
-  await expect(page.getByText('Saved locally')).toBeVisible();
-  await page.waitForTimeout(600);
+  await expect(status).toHaveAttribute('data-status', 'saving');
+  await expect(status).toHaveAttribute('data-status', 'saved');
   await page.reload();
   await expect(page.getByText('Page 3')).toBeVisible();
 });

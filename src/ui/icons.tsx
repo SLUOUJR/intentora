@@ -245,4 +245,32 @@ export const icons = {
       <path d="M5 12v8h14v-8M12 8v12M12 8c-2-4-6-3-5 0M12 8c2-4 6-3 5 0" />
     </Icon>
   ),
+  key: (
+    <Icon>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M10.8 12.2L19 4M16 7l3 3M14 9l2 2" />
+    </Icon>
+  ),
+  logout: (
+    <Icon>
+      <path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 16l-4-4 4-4M6 12h10" />
+    </Icon>
+  ),
+  database: (
+    <Icon size={14}>
+      <ellipse cx="12" cy="6" rx="7" ry="3" />
+      <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" />
+    </Icon>
+  ),
+  search: (
+    <Icon size={16}>
+      <circle cx="11" cy="11" r="6" />
+      <path d="M20 20l-4.5-4.5" />
+    </Icon>
+  ),
+  back: (
+    <Icon size={16}>
+      <path d="M15 6l-6 6 6 6" />
+    </Icon>
+  ),
 };

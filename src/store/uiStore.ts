@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Behavior } from '../model/schema';
 
-export type Dialog = 'prompt' | 'ai' | 'check' | 'build' | 'whatsNew';
+export type Dialog = 'prompt' | 'ai' | 'check' | 'build' | 'whatsNew' | 'password';
 export type MobileSheet = 'pages' | 'layers' | 'edit' | 'more';
 
 export interface BuildResult {

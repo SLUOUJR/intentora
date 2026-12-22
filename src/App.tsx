@@ -1,78 +1,57 @@
-import { useEffect, useState } from 'react';
-import { useDocumentLocale } from './i18n';
-import { createSampleProject } from './model/sample';
-import { loadCurrentProject } from './persistence/db';
-import { useAutosave } from './persistence/useAutosave';
-import { useEditor } from './store/projectStore';
+import { useEffect } from 'react';
+import { useAuth } from './api/auth';
+import { useDocumentLocale, useT } from './i18n';
+import { navigate, useRoute } from './router';
 import { useUi } from './store/uiStore';
 import { AiSettingsDialog } from './ui/AiSettingsDialog';
+import { AuthPage, OfflinePage } from './ui/auth/AuthPage';
+import { PasswordDialog } from './ui/auth/PasswordDialog';
 import { BuildDialog } from './ui/BuildDialog';
-import { CanvasView } from './ui/canvas/CanvasView';
 import { CheckDialog } from './ui/CheckDialog';
-import { Inspector } from './ui/inspector/Inspector';
-import { MobileNav, MobileSheets } from './ui/mobile/MobileNav';
-import { decideOnboarding } from './ui/onboarding/flags';
-import { Tour } from './ui/onboarding/Tour';
+import { EditorPage } from './ui/editor/EditorPage';
 import { WhatsNewDialog } from './ui/onboarding/WhatsNewDialog';
+import { ProjectsPage } from './ui/projects/ProjectsPage';
 import { PromptDialog } from './ui/PromptDialog';
-import { Sidebar } from './ui/Sidebar';
-import { Toolbar } from './ui/Toolbar';
-import { TopBar } from './ui/TopBar';
-import { isCompactViewport, useCompactLayout } from './ui/useCompactLayout';
-import { useShortcuts } from './ui/useShortcuts';
+
+function NotFound() {
+  const t = useT();
+  useEffect(() => navigate({ name: 'projects' }, { replace: true }), []);
+  return <p className="p-6 text-sm text-ink-400">{t('projects.notFound')}</p>;
+}
 
 export function App() {
-  const [ready, setReady] = useState(false);
+  const auth = useAuth((store) => store.state);
+  const refresh = useAuth((store) => store.refresh);
   const dialog = useUi((state) => state.dialog);
   const closeDialog = useUi((state) => state.close);
-  const touring = useUi((state) => state.touring);
-  const compact = useCompactLayout();
+  const route = useRoute();
   useDocumentLocale();
-  const saveStatus = useAutosave(ready);
-  useShortcuts(ready);
 
   useEffect(() => {
-    void loadCurrentProject()
-      .catch((error: unknown) => {
-        console.error('Could not read the saved project', error);
-        return null;
-      })
-      .then((stored) => {
-        const editor = useEditor.getState();
-        editor.loadProject(stored ?? createSampleProject());
-        if (isCompactViewport()) editor.setViewport('mobile');
-        const onboarding = decideOnboarding(stored !== null, __APP_VERSION__);
-        if (onboarding === 'tour') useUi.getState().setTouring(true);
-        if (onboarding === 'whatsNew') useUi.getState().open('whatsNew');
-        setReady(true);
-      });
-  }, []);
+    void refresh();
+  }, [refresh]);
 
-  if (!ready) return <div className="h-full bg-ink-950" />;
+  // Signing out or an expired session drops any open editor dialog.
+  useEffect(() => {
+    if (auth.status !== 'signedIn') useUi.setState({ dialog: null, returnTo: null, sheet: null });
+  }, [auth.status]);
+
+  if (auth.status === 'loading') return <div className="h-full bg-ink-950" />;
+  if (auth.status === 'offline') return <OfflinePage onRetry={() => void refresh()} />;
+  if (auth.status === 'setup') return <AuthPage mode="setup" />;
+  if (auth.status === 'signedOut') return <AuthPage mode="login" />;
 
   return (
-    <div className="flex h-full flex-col">
-      <TopBar saveStatus={saveStatus} compact={compact} />
-      <div className="flex min-h-0 flex-1">
-        {!compact && <Sidebar />}
-        <main className="relative min-w-0 flex-1" data-tour="canvas">
-          <Toolbar />
-          <CanvasView />
-        </main>
-        {!compact && <Inspector />}
-      </div>
-      {compact && (
-        <>
-          <MobileSheets />
-          <MobileNav />
-        </>
-      )}
+    <>
+      {route.name === 'projects' && <ProjectsPage />}
+      {route.name === 'editor' && <EditorPage key={route.projectId} projectId={route.projectId} />}
+      {route.name === 'notFound' && <NotFound />}
       {dialog === 'prompt' && <PromptDialog onClose={closeDialog} />}
       {dialog === 'check' && <CheckDialog onClose={closeDialog} />}
       {dialog === 'ai' && <AiSettingsDialog onClose={closeDialog} />}
       {dialog === 'build' && <BuildDialog onClose={closeDialog} />}
       {dialog === 'whatsNew' && <WhatsNewDialog onClose={closeDialog} />}
-      {touring && <Tour />}
-    </div>
+      {dialog === 'password' && <PasswordDialog onClose={closeDialog} />}
+    </>
   );
 }

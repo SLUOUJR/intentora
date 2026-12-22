@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { isConfigured, useAiSettings } from '../ai/settings';
+import { useAuth } from '../api/auth';
 import { LOCALES, nextLocale, useLocaleStore, useT } from '../i18n';
 import type { Viewport } from '../model/schema';
-import { downloadText, parseProjectFile, projectFileName, serializeProject } from '../persistence/projectFile';
+import { downloadText, projectFileName, serializeProject } from '../persistence/projectFile';
 import type { SaveStatus } from '../persistence/useAutosave';
 import { checkProject } from '../quality/check';
 import { useEditor } from '../store/projectStore';
@@ -10,8 +11,9 @@ import { useUi } from '../store/uiStore';
 import { Button } from './controls';
 import { icons } from './icons';
 import { Sheet } from './mobile/Sheet';
-
-const NOTICE_MS = 3200;
+import { AccountMenu } from './shell/AccountMenu';
+import { Brand } from './shell/Brand';
+import { navigate } from '../router';
 
 function ViewportSwitch() {
   const t = useT();
@@ -52,21 +54,6 @@ function MenuItem({ icon, label, onClick, testId, badge }: { icon: ReactNode; la
         {badge}
       </button>
     </li>
-  );
-}
-
-function LanguageToggle() {
-  const t = useT();
-  const locale = useLocaleStore((state) => state.locale);
-  const setLocale = useLocaleStore((state) => state.setLocale);
-  const next = nextLocale(locale);
-  return (
-    <Button onClick={() => setLocale(next)} testId="language-toggle">
-      {icons.globe}
-      <span lang={next} aria-label={t('topbar.switchLanguage')}>
-        {LOCALES[next].label}
-      </span>
-    </Button>
   );
 }
 
@@ -117,55 +104,52 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
   const locale = useLocaleStore((state) => state.locale);
   const setLocale = useLocaleStore((state) => state.setLocale);
   const aiConnected = useAiSettings((state) => isConfigured(state.settings));
+  const logOut = useAuth((store) => store.logOut);
   const blocking = useBlockingFindings();
-  const { loadProject, resetProject } = useEditor.getState();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [confirmingReset, setConfirmingReset] = useState(false);
-  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [notice]);
 
   const exportProject = () => {
     const project = useEditor.getState().project;
     downloadText(projectFileName(project), serializeProject(project), 'application/json');
   };
 
-  const importProject = async (file: File) => {
-    const result = parseProjectFile(await file.text());
-    if (result.ok) {
-      loadProject(result.project);
-      setNotice({ tone: 'ok', text: t('topbar.imported') });
-    } else {
-      setNotice({ tone: 'error', text: t(result.reason === 'tooLarge' ? 'topbar.importTooLarge' : 'topbar.importFailed') });
-    }
-  };
+  const saveLabel = saveStatus === 'saving' ? t('topbar.saving') : saveStatus === 'error' ? t('topbar.saveFailed') : t('topbar.saved');
 
   return (
-    <header className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-ink-800 bg-ink-900 px-4 max-md:gap-2 max-md:px-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-7" />
-        <div className="min-w-0">
-          <p className="flex items-baseline gap-1.5 text-sm leading-tight font-semibold tracking-tight">
-            Intentora
-            <button type="button" onClick={() => open('whatsNew')} title={t('topbar.whatsNew')} data-testid="version" className="font-mono text-[10px] font-normal text-ink-500 hover:text-signal">
-              v{__APP_VERSION__}
-            </button>
-          </p>
-          <p className="truncate text-xs leading-tight text-ink-400" dir="auto">
+    <header className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-ink-800 bg-ink-900 px-3 sm:px-4 max-md:gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
+        <Brand compact />
+        <nav aria-label={t('projects.title')} className="flex min-w-0 items-center gap-1.5 text-sm">
+          <a
+            href="/"
+            onClick={(event) => {
+              event.preventDefault();
+              navigate({ name: 'projects' });
+            }}
+            className="hidden shrink-0 rounded px-1 text-ink-400 hover:text-ink-100 lg:inline"
+            data-testid="breadcrumb-projects"
+          >
+            {t('projects.title')}
+          </a>
+          <span className="hidden text-ink-600 lg:inline" aria-hidden="true">
+            /
+          </span>
+          <span className="min-w-0 truncate font-medium text-ink-100" dir="auto" data-testid="project-name">
             {projectName}
-          </p>
-        </div>
-        <span className="hidden items-center gap-1.5 text-xs text-ink-500 lg:flex" aria-live="polite">
-          <span className={`size-1.5 rounded-full ${saveStatus === 'saving' ? 'bg-signal' : saveStatus === 'error' ? 'bg-red-500' : 'bg-emerald-500'}`} />
-          {saveStatus === 'saving' ? t('topbar.saving') : t('topbar.saved')}
+          </span>
+        </nav>
+        <span
+          className={`flex shrink-0 items-center gap-1.5 text-xs ${saveStatus === 'error' ? 'text-red-400' : 'text-ink-500'}`}
+          aria-live="polite"
+          title={saveLabel}
+          data-testid="save-status"
+          data-status={saveStatus}
+        >
+          <span className={`size-1.5 rounded-full ${saveStatus === 'saving' ? 'animate-pulse bg-signal' : saveStatus === 'error' ? 'bg-red-500' : 'bg-emerald-500'}`} />
+          <span className="hidden xl:inline">{saveLabel}</span>
         </span>
       </div>
 
-      <div className="mx-auto" data-tour="viewport">
+      <div className="md:mx-auto" data-tour="viewport">
         <ViewportSwitch />
       </div>
 
@@ -187,137 +171,75 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
             className="relative grid size-9 place-items-center rounded-lg text-ink-200 hover:bg-ink-800"
           >
             {icons.menu}
-            {blocking > 0 && <span className="absolute top-1.5 end-1.5 size-2 rounded-full bg-amber-500" aria-hidden="true" />}
+            {blocking > 0 && <span className="absolute end-1.5 top-1.5 size-2 rounded-full bg-amber-500" aria-hidden="true" />}
           </button>
         </div>
       ) : (
-      <div className="flex items-center gap-1">
-        <LanguageToggle />
-        <span data-tour="ai">
-          <AiButton />
-        </span>
-        <span data-tour="check">
-          <CheckButton />
-        </span>
-        <Button onClick={() => setTouring(true)} testId="guide">
-          {icons.help}
-          <span className="sr-only">{t('topbar.help')}</span>
-        </Button>
-        <Button onClick={() => setConfirmingReset(true)}>{t('topbar.newProject')}</Button>
-        <Button onClick={() => fileInputRef.current?.click()}>
-          {icons.upload}
-          <span className="hidden xl:inline">{t('topbar.import')}</span>
-        </Button>
-        <Button onClick={exportProject} testId="export">
-          {icons.download}
-          <span className="hidden xl:inline">{t('topbar.export')}</span>
-        </Button>
-        <span data-tour="build">
-          <Button variant="outline" onClick={() => open('build')} testId="build">
-            <span className="text-signal">{icons.hammer}</span>
-            <span className="hidden lg:inline">{t('topbar.build')}</span>
+        <div className="flex items-center gap-1">
+          <span data-tour="ai">
+            <AiButton />
+          </span>
+          <span data-tour="check">
+            <CheckButton />
+          </span>
+          <Button onClick={exportProject} testId="export">
+            {icons.download}
+            <span className="hidden xl:inline">{t('topbar.export')}</span>
           </Button>
-        </span>
-        <span data-tour="generate">
-          <Button variant="primary" onClick={() => open('prompt')} testId="generate">
-            {icons.sparkle}
-            {t('topbar.generate')}
+          <Button onClick={() => setTouring(true)} testId="guide">
+            {icons.help}
+            <span className="sr-only">{t('topbar.help')}</span>
           </Button>
-        </span>
-      </div>
+          <span className="mx-1 h-6 w-px bg-ink-700" aria-hidden="true" />
+          <span data-tour="build">
+            <Button variant="outline" onClick={() => open('build')} testId="build">
+              <span className="text-signal">{icons.hammer}</span>
+              <span className="hidden lg:inline">{t('topbar.build')}</span>
+            </Button>
+          </span>
+          <span data-tour="generate">
+            <Button variant="primary" onClick={() => open('prompt')} testId="generate">
+              {icons.sparkle}
+              {t('topbar.generate')}
+            </Button>
+          </span>
+          <span className="ms-1">
+            <AccountMenu />
+          </span>
+        </div>
       )}
-
-      <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/json,.json"
-          className="sr-only"
-          tabIndex={-1}
-          data-testid="import-input"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = '';
-            if (file) void importProject(file);
-          }}
-        />
 
       {compact && sheet === 'more' && (
         <Sheet title={t('topbar.more')} onClose={() => setSheet(null)} testId="sheet-panel-more">
           <ul className="divide-y divide-ink-800 pb-2">
-            <MenuItem icon={icons.globe} label={LOCALES[nextLocale(locale)].label} onClick={() => setLocale(nextLocale(locale))} testId="language-toggle" />
+            <MenuItem icon={icons.back} label={t('projects.back')} onClick={() => navigate({ name: 'projects' })} testId="all-projects" />
             <MenuItem
               icon={icons.sparkle}
               label={t('topbar.ai')}
-              onClick={() => {
-                setSheet(null);
-                open('ai');
-              }}
+              onClick={() => open('ai')}
               testId="ai-settings"
               badge={aiConnected ? <span className="size-2 rounded-full bg-emerald-500" title={t('topbar.aiConnected')} /> : undefined}
             />
             <MenuItem
               icon={icons.shield}
               label={t('topbar.check')}
-              onClick={() => {
-                setSheet(null);
-                open('check');
-              }}
+              onClick={() => open('check')}
               testId="check"
               badge={blocking > 0 ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[11px] font-bold text-ink-950 tabular-nums">{blocking}</span> : undefined}
             />
-            <MenuItem
-              icon={icons.plus}
-              label={t('topbar.newProject')}
-              onClick={() => {
-                setSheet(null);
-                setConfirmingReset(true);
-              }}
-            />
-            <MenuItem icon={icons.upload} label={t('topbar.import')} onClick={() => fileInputRef.current?.click()} />
             <MenuItem icon={icons.download} label={t('topbar.export')} onClick={exportProject} testId="export" />
+            <MenuItem icon={icons.globe} label={LOCALES[nextLocale(locale)].label} onClick={() => setLocale(nextLocale(locale))} testId="language-toggle" />
             <MenuItem icon={icons.help} label={t('topbar.help')} onClick={() => setTouring(true)} testId="guide" />
             <MenuItem
               icon={icons.gift}
               label={t('topbar.whatsNew')}
-              onClick={() => {
-                setSheet(null);
-                open('whatsNew');
-              }}
+              onClick={() => open('whatsNew')}
               badge={<span className="font-mono text-xs text-ink-500">v{__APP_VERSION__}</span>}
             />
+            <MenuItem icon={icons.key} label={t('account.changePassword')} onClick={() => open('password')} />
+            <MenuItem icon={icons.logout} label={t('account.signOut')} onClick={() => void logOut()} testId="sign-out" />
           </ul>
         </Sheet>
-      )}
-
-      {confirmingReset && (
-        <div role="alertdialog" aria-labelledby="reset-text" className="absolute end-4 top-14 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-ink-700 bg-ink-850 p-4 shadow-2xl">
-          <p id="reset-text" className="text-sm text-ink-200">
-            {t('topbar.newProjectConfirm')}
-          </p>
-          <div className="mt-3 flex justify-end gap-2">
-            <Button onClick={() => setConfirmingReset(false)}>{t('topbar.cancel')}</Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                resetProject();
-                setConfirmingReset(false);
-              }}
-            >
-              {t('topbar.confirm')}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {notice && (
-        <p
-          role="status"
-          className={`absolute start-1/2 top-16 z-30 -translate-x-1/2 rounded-lg border px-3 py-2 text-sm shadow-xl rtl:translate-x-1/2 ${
-            notice.tone === 'ok' ? 'border-emerald-700 bg-emerald-950 text-emerald-200' : 'border-red-800 bg-red-950 text-red-200'
-          }`}
-        >
-          {notice.text}
-        </p>
       )}
     </header>
   );

@@ -33,10 +33,34 @@ export const useLocaleStore = create<LocaleState>((set) => ({
 
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
+// Latin digits in every locale: they match the code, routes and sizes shown
+// beside them, whatever numbering the device is set to.
+export function formatNumber(locale: Locale, value: number): string {
+  return new Intl.NumberFormat(`${locale}-u-nu-latn`).format(value);
+}
+
+export function formatRelativeTime(locale: Locale, date: Date, now = new Date()): string {
+  const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
+  const format = new Intl.RelativeTimeFormat(`${locale}-u-nu-latn`, { numeric: 'auto' });
+  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['year', 31_536_000],
+    ['month', 2_592_000],
+    ['day', 86_400],
+    ['hour', 3600],
+    ['minute', 60],
+  ];
+  for (const [unit, size] of steps) if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
+  return format.format(0, 'minute');
+}
+
 export function translate(locale: Locale, key: MessageKey, params?: Record<string, string | number>): string {
   const template = LOCALES[locale].messages[key];
   if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match));
+  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
+    const value = params[name];
+    if (value === undefined) return match;
+    return typeof value === 'number' ? formatNumber(locale, value) : value;
+  });
 }
 
 export function useT(): Translate {

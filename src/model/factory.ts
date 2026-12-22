@@ -81,6 +81,7 @@ export function createElement(shape: ShapeKind, frame: Frame, viewport: Viewport
       stroke: shape === 'line' ? tokens.colors.muted : shape === 'image' ? tokens.colors.secondary : null,
       textColor: tokens.colors.text,
       fontSize: 18,
+      mobileFontSize: null,
       radius: shape === 'rect' ? tokens.radius : 0,
     },
     imageData: null,

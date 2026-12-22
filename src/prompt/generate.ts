@@ -92,7 +92,10 @@ function elementDetail(element: CanvasElement, project: Project): string[] {
   const isTextLike = element.shape === 'text';
   const style: string[] = [];
   if (fill && !isTextLike) style.push(`background ${fill}`);
-  if (element.text.trim()) style.push(`text ${colorReference(element.style.textColor, project.tokens)} at ~${element.style.fontSize}px`);
+  if (element.text.trim()) {
+    const mobile = element.style.mobileFontSize;
+    style.push(`text ${colorReference(element.style.textColor, project.tokens)} at ~${element.style.fontSize}px${mobile !== null && mobile !== element.style.fontSize ? ` (~${mobile}px on mobile)` : ''}`);
+  }
   if (element.style.radius > 0 && !isTextLike) style.push(`radius ${element.style.radius}px`);
   if (style.length) details.push(`Style: ${style.join(', ')}`);
   if (element.shape === 'image') details.push('Image: use a placeholder with a descriptive alt text unless the asset is provided.');

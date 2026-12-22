@@ -11,7 +11,7 @@ import { useUi } from '../store/uiStore';
 import { copyText } from './clipboard';
 import { Button } from './controls';
 import { icons } from './icons';
-import { Modal } from './Modal';
+import { Modal, ModalFooter, ModalHeader } from './Modal';
 
 const COPIED_FEEDBACK_MS = 1600;
 // Rough English average; good enough to warn about context limits.
@@ -95,11 +95,7 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal labelledBy="prompt-title" onClose={onClose} className="h-[min(860px,92vh)] w-[min(1080px,94vw)]" testId="prompt-dialog">
-      <header className="flex flex-wrap items-center gap-3 border-b border-ink-800 px-5 py-4">
-        <h2 id="prompt-title" className="me-auto flex items-center gap-2 text-base font-semibold">
-          <span className="text-signal">{icons.sparkle}</span>
-          {t('prompt.title')}
-        </h2>
+      <ModalHeader id="prompt-title" title={t('prompt.title')} icon={icons.sparkle} onClose={onClose}>
         <Segmented
           label={t('prompt.target')}
           value={target}
@@ -116,7 +112,7 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
           ]}
           onChange={setScope}
         />
-      </header>
+      </ModalHeader>
 
       {refinedText && (
         <div className="flex items-center gap-3 border-b border-ink-800 bg-ink-850 px-5 py-2">
@@ -137,13 +133,21 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
         {shown}
       </pre>
 
-      <footer className="flex flex-wrap items-center gap-2 border-t border-ink-800 px-5 py-3">
-        <p className="me-auto text-xs text-ink-400 tabular-nums">
-          {t('prompt.stats', { pages: pageIds.length, elements: countElements(project, pageIds), chars: shown.length.toLocaleString() })}
-          {' · '}
-          {t('prompt.tokens', { n: Math.ceil(shown.length / CHARS_PER_TOKEN).toLocaleString() })}
-        </p>
-        {refineTask.state.status === 'error' && <p className="text-xs text-red-400">{t(refineTask.state.message)}</p>}
+      <ModalFooter
+        status={
+          refineTask.state.status === 'error' ? (
+            <span className="text-red-400">{t(refineTask.state.message)}</span>
+          ) : refineTask.running ? (
+            t('prompt.refining')
+          ) : (
+            <span className="tabular-nums">
+              {t('prompt.stats', { pages: pageIds.length, elements: countElements(project, pageIds), chars: shown.length })}
+              {' · '}
+              {t('prompt.tokens', { n: Math.ceil(shown.length / CHARS_PER_TOKEN) })}
+            </span>
+          )
+        }
+      >
         {refineTask.running ? (
           <Button onClick={refineTask.cancel}>{t('prompt.cancel')}</Button>
         ) : (
@@ -152,8 +156,6 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
             {aiReady ? t('prompt.refine') : t('ai.setUp')}
           </Button>
         )}
-        {refineTask.running && <span className="text-xs text-ink-300">{t('prompt.refining')}</span>}
-        <Button onClick={onClose}>{t('prompt.close')}</Button>
         <Button variant="outline" onClick={() => downloadText(fileName, shown, 'text/markdown')}>
           {icons.download}
           {t('prompt.download')}
@@ -162,7 +164,7 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
           {copied ? icons.check : icons.copy}
           {copied ? t('prompt.copied') : t('prompt.copy')}
         </Button>
-      </footer>
+      </ModalFooter>
     </Modal>
   );
 }

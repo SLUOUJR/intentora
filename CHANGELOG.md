@@ -2,6 +2,33 @@
 
 All notable changes to Intentora are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.0.3] - 2026-12-22
+
+### Added
+
+- Accounts: a sign-in page backed by a built-in SQLite database that runs with the app. The first start creates the owner account; passwords are hashed with scrypt and sessions use HttpOnly, SameSite=Strict cookies.
+- Projects page to create, search, duplicate, export and delete projects. Projects are stored on the server, so they open on every device that signs in.
+- A project that was saved in the browser before this version is copied to the account on first sign-in; the browser copy is kept.
+- Change password from the account menu; other devices are signed out. `npm run reset-password` recovers a forgotten one.
+- Separate font size for mobile per element, used on the canvas and in the prompt.
+- Build previews are served by the app under their own sandbox policy, so their scripts run even under the strict editor policy.
+
+### Changed
+
+- Node.js 22.13 or newer is required.
+- The server listens on the local computer only unless `HOST` is set.
+- The app now runs as a Node server (`npm start`, or `start.cmd` / `start.sh`) that serves the built interface and the API; `npm run dev` runs both with hot reload.
+- On phones, the first tap on an element selects it and a swipe scrolls the canvas, so elements are no longer dragged by accident.
+- The example project fits the phone screen and passes the spec check.
+- Every dialog shares the same header with a close button and a footer layout that stays tidy on phones.
+- Numbers always use Latin digits, whatever the device language.
+
+### Fixed
+
+- The exit button of the behavior preview was squashed on phones.
+- Pinch to zoom no longer stops when a finger lands on an element.
+- The zoom control no longer covers the top of the page on phones.
+
 ## [0.0.2] - 2026-12-21
 
 ### Added

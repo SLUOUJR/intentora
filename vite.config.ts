@@ -1,10 +1,28 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import type { Plugin } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 
+// In development the API runs inside the Vite server, so one command gives the
+// full app with hot reload. Production uses server/index.ts instead.
+function intentoraApi(): Plugin {
+  return {
+    name: 'intentora-api',
+    apply: 'serve',
+    async configureServer(server) {
+      const [{ createApp }, { openDatabase }, { readConfig }] = await Promise.all([import('./server/app'), import('./server/db'), import('./server/config')]);
+      const handle = createApp({ db: openDatabase(process.env.INTENTORA_DATA_DIR ?? readConfig().dataDir), staticDir: null });
+      server.middlewares.use((request, response, next) => {
+        if (request.url?.startsWith('/api/') || request.url?.startsWith('/preview/')) void handle(request, response);
+        else next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), intentoraApi()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: {
     port: 5173,
@@ -28,6 +46,6 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
   },
 });
