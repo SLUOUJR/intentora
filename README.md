@@ -28,6 +28,8 @@ Sketch-to-code tools turn a static picture into markup, but the behavior gets lo
 - **Behavior patterns**: start an element from a proven pattern (primary call to action, sticky navigation, delayed promo, reveal on scroll, loaded list, form field, modal trigger), or copy one element's behavior onto another.
 - **Navigation flow**: page-to-page links become a Mermaid flowchart inside the prompt.
 - **Optional AI, any provider**: bring your own key to refine the prompt for the chosen tool, get a UX review of a page, or have a model suggest behavior for an element. Works with OpenAI, Anthropic, Google Gemini, OpenRouter, OpenCode Zen, Groq, Mistral, DeepSeek, xAI, local Ollama or LM Studio, and any OpenAI-compatible endpoint. Everything else works without AI.
+- **Ora, the built-in assistant**: ask in English or Arabic to build a full site, add pages and sections, change the look, add motion or fix gaps. It works offline with no key; a free local model (Ollama, LM Studio) or your own key adds open conversation.
+- **Run the site**: the design runs as a real site at desktop, tablet and phone sizes and exports as one HTML file, with no AI. Forms validate and show a result but do not deliver messages.
 - **Build with AI**: turn the whole design into one complete HTML file, every page and behavior included, with a live preview, copy and download. The preview runs in a sandboxed frame with no network access.
 - **Works on phones and tablets**: under 1024px the editor switches to a phone layout with a full-screen canvas, tools at the bottom, slide-up panels for pages, layers and the inspector, and pinch to zoom.
 - **Guided tour**: on first visit, callouts with arrows point at each part of the editor. Replay it any time from the help button or *Guide*.

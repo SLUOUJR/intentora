@@ -124,6 +124,7 @@ test('builds the whole site with AI and previews it in a sandbox', async ({ page
   const requests = await mockModel(page, (body) => (body.messages[0]?.content.includes('senior front-end engineer') ? `Here you go:\n\`\`\`html\n${site}\n\`\`\`` : 'OK'));
 
   await page.getByTestId('build').click();
+  await page.getByRole('radio', { name: 'AI version' }).click();
   await page.getByTestId('build-start').click();
   await expect(page.getByTestId('ai-dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -132,6 +133,7 @@ test('builds the whole site with AI and previews it in a sandbox', async ({ page
   await connectMockProvider(page);
 
   await page.getByTestId('build').click();
+  await page.getByRole('radio', { name: 'AI version' }).click();
   await page.getByTestId('build-start').click();
   const preview = page.frameLocator('[data-testid="build-preview"]');
   await expect(preview.locator('#hero')).toHaveText('Built by the model');

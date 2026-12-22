@@ -54,7 +54,15 @@ Konva (MIT) was chosen over the tldraw SDK because tldraw requires a license key
 - No SDKs: `src/ai/client.ts` uses `fetch` with a timeout, cancellation, `credentials: 'omit'` and no referrer.
 - Keys live in `sessionStorage` (default) or `localStorage` when the user opts in, under `intentora.ai.key`, separate from project data. Never log a key, put it in a URL, or include it in an error message.
 - Treat model output as untrusted: parse structured replies with zod (`src/ai/tasks.ts`) and render text through React only.
-- Built sites (`buildSite`) are previewed only through `sandboxDocument` (`src/ui/sandbox.ts`) in an iframe with `sandbox="allow-scripts"` and no `allow-same-origin`. The injected policy comes first in the document and blocks all network access. The page is served from `/preview/:id` under its own policy, because a `srcdoc` frame inherits the editor's CSP and its scripts would not run. Previews are kept in memory for an hour and only their owner can open them.
+- Built sites (`buildSite`) are previewed only through `SiteFrame` (`src/ui/site/SiteFrame.tsx`) in an iframe with `sandbox="allow-scripts"` and no `allow-same-origin`. The injected policy comes first in the document and blocks all network access. The page is served from `/preview/:id` under its own policy, because a `srcdoc` frame inherits the editor's CSP and its scripts would not run. Previews are kept in memory for an hour and only their owner can open them.
+
+## Assistant and running sites
+
+- `src/site/compile.ts` turns a project into one HTML file that runs every behavior. It is deterministic and needs no model. Project text is escaped, links are limited to http(s), mail and phone, and the preview uses the same sandbox as built sites. Add new behavior types there and in `runtime.ts`.
+- `src/ai/assistant/actions.ts` lists everything the assistant can do. Built-in skills (`skills.ts`) and connected models (`model.ts`) both produce these actions, `apply.ts` runs them on a draft, and one request is one undo step.
+- Teach the assistant new wording by adding the sentence to `REQUESTS` in `skills.test.ts` first, then the words to `skills.ts`. Words are stored in the form `normalizeName` returns.
+- `KNOWLEDGE` in `model.ts` must stay small: it shares an 8k-token window with the design and the answer on local models.
+- The assistant's name lives in `identity.ts`.
 
 ## Theme
 
