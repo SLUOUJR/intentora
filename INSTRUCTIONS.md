@@ -24,6 +24,9 @@ src/
   prompt/       layout analysis, behavior descriptions, per-tool profiles, prompt generator
   quality/      deterministic spec check (gaps, contrast, tap targets) and health score
   ai/           provider presets, fetch-based client for three wire protocols, key storage, AI tasks
+  studio/       section library, motion timeline, palettes, mirroring and change prompts (pure functions, no UI)
+  settings/     settings schema shared with the server, and the store that syncs it
+  commands/     command registry used by shortcuts and the command palette
   i18n/         locale registry and one messages file per language
   ui/           React components: auth and projects pages, editor, canvas (Konva), inspector, dialogs
 e2e/            Playwright tests, run against a production build with a temporary database
@@ -41,6 +44,14 @@ e2e/            Playwright tests, run against a production build with a temporar
 - State-changing requests need the `x-intentora` header and a JSON body, which a cross-site form cannot send.
 - Setup only works while there are no accounts. The server binds to loopback by default so nobody else on the network can claim it first.
 - Project ids are assigned by the server, and a stored project is validated with the same zod schema the editor uses.
+
+### Studio, settings and commands
+
+- A change prompt compares two stored projects by page and element id (`src/studio/changes.ts`). Anything new in the element schema must be added there, or edits to it will be missing from the prompt.
+- Copying the prompt for all pages saves a version automatically. Each project keeps 40 versions; automatic ones are dropped first.
+- Settings fields use `.catch(default)`, so a new field needs a default and never a migration.
+- A new command is one entry in `src/commands/commands.ts`; it then appears in the command palette and in the shortcut settings.
+- Files the server imports from `src/` use `.js` import extensions and are listed in `tsconfig.server.json`.
 
 ### Canvas library
 
