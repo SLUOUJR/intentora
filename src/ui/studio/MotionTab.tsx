@@ -11,6 +11,10 @@ const MIN_SPAN_MS = 2000;
 // After the load sequence, what sits lower on the page plays as if scrolled to.
 const SCROLL_GAP_MS = 300;
 const SCROLL_STAGGER_MS = 150;
+const TICKS_MS = [500, 1000, 2000, 5000, 10_000];
+const MAX_TICKS = 6;
+// Past this share of the lane there is no room for the label after the bar.
+const LABEL_FLIP = 0.6;
 
 interface Drag {
   id: string;
@@ -41,6 +45,8 @@ export function MotionTab() {
   const timed = tracks.filter((track) => track.lane === 'load');
   const others = tracks.filter((track) => track.lane !== 'load');
   const span = Math.max(MIN_SPAN_MS, ...timed.map((track) => track.startMs + track.durationMs)) * 1.1;
+
+  const tick = TICKS_MS.find((ms) => span / ms <= MAX_TICKS) ?? Math.ceil(span / MAX_TICKS / 1000) * 1000;
 
   const laneRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -133,13 +139,11 @@ export function MotionTab() {
             <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 gap-y-1.5" data-testid="motion-timeline">
               <span className="text-xs text-ink-500">{t('motion.onLoad')}</span>
               <div ref={laneRef} dir="ltr" className="relative h-5 text-[11px] text-ink-500 tabular-nums">
-                {Array.from({ length: Math.floor(span / 500) + 1 }, (_, index) => index * 500)
-                  .filter((ms) => span < 6000 || ms % 2000 === 0)
-                  .map((ms) => (
-                    <span key={ms} className="absolute border-s border-ink-700 ps-1" style={{ left: percent(ms) }}>
-                      {ms / 1000}s
-                    </span>
-                  ))}
+                {Array.from({ length: Math.floor(span / tick) + 1 }, (_, index) => index * tick).map((ms) => (
+                  <span key={ms} className="absolute border-s border-ink-700 ps-1" style={{ left: percent(ms) }}>
+                    {ms / 1000}s
+                  </span>
+                ))}
               </div>
               {timed.map((track) => {
                 const { startMs, durationMs } = shown(track);
@@ -159,7 +163,7 @@ export function MotionTab() {
                         aria-valuenow={startMs}
                         aria-valuetext={t('motion.trackValue', { start: startMs, duration: durationMs })}
                         data-testid={`track-${track.element.id}`}
-                        className={`absolute inset-y-1 flex min-w-4 cursor-grab touch-none items-center overflow-hidden rounded px-2 text-[11px] whitespace-nowrap text-ink-950 tabular-nums select-none active:cursor-grabbing ${activeId === track.element.id ? 'bg-signal' : 'bg-ink-300'}`}
+                        className={`absolute inset-y-1 min-w-4 cursor-grab touch-none rounded active:cursor-grabbing ${activeId === track.element.id ? 'bg-signal' : 'bg-ink-300'}`}
                         style={{ left: percent(startMs), width: percent(durationMs) }}
                         onFocus={() => setActiveId(track.element.id)}
                         onKeyDown={(event) => onKeyDown(event, track)}
@@ -168,16 +172,21 @@ export function MotionTab() {
                         onPointerUp={endDrag}
                         onPointerCancel={() => setDrag(null)}
                       >
-                        {startMs > 0 && `+${startMs} · `}
-                        {durationMs}ms
                         <span
-                          className="absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-ink-950/30"
+                          className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-e bg-ink-950/30"
                           onPointerDown={(event) => startDrag(event, track, 'end')}
                           onPointerMove={moveDrag}
                           onPointerUp={endDrag}
                           onPointerCancel={() => setDrag(null)}
                         />
                       </div>
+                      <span
+                        className="pointer-events-none absolute inset-y-0 flex items-center px-2 text-[11px] whitespace-nowrap text-ink-400 tabular-nums"
+                        style={(startMs + durationMs) / span > LABEL_FLIP ? { right: percent(span - startMs) } : { left: percent(startMs + durationMs) }}
+                      >
+                        {startMs > 0 && `+${startMs} · `}
+                        {durationMs}ms
+                      </span>
                     </div>
                   </div>
                 );
