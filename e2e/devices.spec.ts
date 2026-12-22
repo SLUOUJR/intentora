@@ -50,3 +50,21 @@ test('mobile follows desktop until it is edited, and can follow again', async ({
   await page.getByTestId('layers').getByText('First-order promo').click();
   expect(await field(page, 'Y')).toBe(automatic);
 });
+
+test('keeps the tools clear of the side panels on a small laptop', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await resetApp(page);
+  const canvas = (await page.getByTestId('canvas').boundingBox())!;
+  for (const tool of ['tool-select', 'preview-enter']) {
+    const button = (await page.getByTestId(tool).boundingBox())!;
+    expect(button.x).toBeGreaterThanOrEqual(canvas.x);
+    expect(button.x + button.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+  }
+});
+
+test('uses the touch layout on a tablet', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await resetApp(page);
+  await expect(page.getByTestId('sheet-pages')).toBeVisible();
+  await expect(page.getByTestId('layers')).toHaveCount(0);
+});

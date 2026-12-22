@@ -27,6 +27,7 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 - The example project fits the phone screen and passes the spec check.
 - Elements stay inside the site. Drawing, moving and resizing stop at its edges, a page grows when something is dropped below its end, and elements left outside by older versions are brought back in when the project opens.
 - Component labels show on hover only, and behavior marks sit inside their element.
+- Tablets and windows narrower than 1024px use the touch layout, and the side panels are slimmer on small laptops, so the canvas always has room.
 - Every dialog shares the same header with a close button and a footer layout that stays tidy on phones.
 - Numbers always use Latin digits, whatever the device language.
 

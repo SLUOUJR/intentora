@@ -14,7 +14,7 @@ const TOOLS = [
 ] as const satisfies readonly { tool: Tool; icon: unknown; label: string }[];
 
 function Divider() {
-  return <span className="mx-1 h-6 w-px bg-ink-700 max-md:hidden" aria-hidden="true" />;
+  return <span className="mx-1 h-6 w-px bg-ink-700 max-md:hidden @max-[34rem]:hidden" aria-hidden="true" />;
 }
 
 export function Toolbar() {
@@ -70,14 +70,15 @@ export function Toolbar() {
       ))}
       <Divider />
       {!compact && (
-        <>
+        // Grouping also has shortcuts, so it gives way first in a narrow window.
+        <span className="contents @max-[34rem]:hidden">
           <IconButton label={t('tools.group')} onClick={groupSelected} disabled={selectionSize < 2}>
             {icons.group}
           </IconButton>
           <IconButton label={t('tools.ungroup')} onClick={ungroupSelected} disabled={selectionSize < 2}>
             {icons.ungroup}
           </IconButton>
-        </>
+        </span>
       )}
       <IconButton label={t('tools.duplicate')} onClick={duplicateSelected} disabled={selectionSize === 0}>
         {icons.duplicate}

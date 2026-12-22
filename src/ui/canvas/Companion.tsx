@@ -32,7 +32,7 @@ export function Companion() {
           onClick={() => useEditor.getState().setViewport(viewport)}
           aria-label={t(viewport === 'mobile' ? 'canvas.openMobile' : 'canvas.openDesktop')}
           className="mx-auto mt-2.5 block overflow-hidden rounded-xl ring-1 ring-ink-600 transition-shadow hover:ring-2 hover:ring-signal"
-          style={{ width: WIDTH[viewport], height }}
+          style={{ width: WIDTH[viewport], height, maxHeight: '26vh' }}
           dir="ltr"
         >
           <Stage width={WIDTH[viewport]} height={height} listening={false}>
