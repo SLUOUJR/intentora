@@ -9,7 +9,7 @@ Working rules for anyone, human or tool, changing this repository.
 3. Desktop and mobile are two views of the same element, not two copies.
 4. Prompts are deterministic: the same project always produces the same text.
 5. Arabic and RTL are first-class in both the interface and the output.
-6. Self-contained: the server and its SQLite database run with the app, with no external service. The only outside network calls are optional AI requests the user configures.
+6. Self-contained: the server and its SQLite database run with the app, with no external service. The only outside network calls are Google Fonts, for the font names chosen in a project, and optional AI requests the user configures. Without a connection the canvas falls back to the bundled font.
 7. AI is an assistant, never a requirement: every feature that uses a model has a deterministic path without one.
 
 ## Architecture
@@ -36,6 +36,9 @@ e2e/            Playwright tests, run against a production build with a temporar
 - Every edit goes through `useEditor().mutate`, which clones the project, records undo history, and coalesces rapid edits that share a key.
 - `settleProject` (`src/model/bounds.ts`) runs after every edit and on load: it keeps each frame inside its viewport and grows the page to fit. Canvas gestures use `limitMove` and `containFrame` from the same file, so what is dragged matches what is stored.
 - `page.mobileLayout` is `auto` or `custom`. On `auto`, `arrangeMobile` (`src/model/responsive.ts`) rebuilds the mobile frames from desktop after each edit. Moving or resizing something on mobile sets `custom`, and `matchDesktop()` sets it back. Files saved before this field existed load as `custom`, so their mobile layout is never overwritten.
+- On the way to mobile, shapes that overlap are treated as one picture and scaled together, and columns are read one at a time (`src/model/responsive.ts`).
+- Style rules shared by the canvas, the running site and the prompt (gradient, shadow, opacity, weight, alignment) live in `src/model/appearance.ts`, so the three cannot drift apart. A new style field needs a default in the schema, an entry in `src/studio/changes.ts` and a line in the prompt.
+- Text is typed on the canvas in `src/ui/canvas/TextEditor.tsx`, and `fitTextFrame` keeps its box as tall as the words. Alignment guides and align/distribute are pure functions in `src/model/guides.ts` and `src/model/arrange.ts`.
 - Nesting in the prompt is inferred from geometry: an element fully inside a larger rectangle or image becomes its child.
 
 ### Server
@@ -116,7 +119,7 @@ Add an entry to `PROMPT_TARGETS` and `TARGET_PROFILES` in `src/prompt/targets.ts
 - Imported files are size-limited and validated with the zod schema before reaching the store; stored data is re-validated on load.
 - Uploaded images must be PNG, JPEG, WebP or GIF data URLs under 2 MB. SVG is rejected because it can carry scripts.
 - User text is rendered through React or the canvas, never as HTML. Do not introduce `dangerouslySetInnerHTML`.
-- `server/app.ts` sends a strict Content Security Policy; `connect-src` allows HTTPS and loopback so user-chosen AI endpoints work.
+- `server/app.ts` sends a strict Content Security Policy; `connect-src` allows HTTPS and loopback so user-chosen AI endpoints work, and Google Fonts is the only other host allowed for styles and fonts.
 - AI base URLs must be HTTPS or loopback; URLs with credentials, query strings or fragments are rejected.
 
 ## Before opening a pull request

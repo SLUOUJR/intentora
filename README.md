@@ -22,7 +22,7 @@ Sketch-to-code tools turn a static picture into markup, but the behavior gets lo
 - **Section library**: ten ready sections with desktop and mobile layouts and their behavior written, plus your own saved sections.
 - **Palettes and mirroring**: build a palette from one color or an image with text held to 4.5:1 contrast, and flip the whole site between LTR and RTL.
 - **Command palette and settings**: `Ctrl+K` runs any command. Appearance, canvas, prompt defaults, house rules, new-project defaults and every command shortcut can be changed.
-- **Free sketching with smart conversion**: draw rectangles, text, images and lines, then accept a suggested component (navbar, hero, button, input, card, footer and more) or pick one from 14 component types.
+- **Free sketching with smart conversion**: draw rectangles, circles, text, images and lines, type straight on the canvas, line things up with guides, add gradients and shadows, then accept a suggested component (navbar, hero, button, input, card, footer and more) or pick one from 14 component types.
 - **Desktop and mobile for the same page**: the desktop view sits in a browser window and the mobile view in a phone, both at true screen size. The mobile page arranges itself from the desktop design until you move something on it, and one button lets it follow desktop again. Every element keeps its behavior on both, and can be hidden on one of them.
 - **Everything stays inside the site**: drawing, moving and resizing stop at the edges, and the page grows when you place something below its end.
 - **Prompts tailored per tool**: Claude Code, Cursor, v0 and Lovable each get a structure that suits how they work.
@@ -38,7 +38,7 @@ Sketch-to-code tools turn a static picture into markup, but the behavior gets lo
 - **Build with AI**: turn the whole design into one complete HTML file, every page and behavior included, with a live preview, copy and download. The preview runs in a sandboxed frame with no network access.
 - **Works on phones and tablets**: under 1024px the editor switches to a phone layout with a full-screen canvas, tools at the bottom, slide-up panels for pages, layers and the inspector, and pinch to zoom.
 - **Guided tour**: on first visit, callouts with arrows point at each part of the editor. Replay it any time from the help button or *Guide*.
-- **Self-hosted with accounts**: sign in and keep every project in a SQLite database that ships with the app, so the same work opens on your computer and your phone. No external service is involved, and projects can be exported and imported as JSON files.
+- **Self-hosted with accounts**: sign in and keep every project in a SQLite database that ships with the app, so the same work opens on your computer and your phone. No external service is involved beyond Google Fonts for the font names you pick, and projects can be exported and imported as JSON files.
 
 ![The same page in the phone frame](docs/screenshots/device-mobile.png)
 
