@@ -12,6 +12,8 @@ function keyName({ key, code }: KeyPress): string {
   const digit = /^Digit(\d)$/.exec(code)?.[1];
   if (digit) return digit;
   if (code === 'Comma') return ',';
+  if (code === 'BracketLeft') return '[';
+  if (code === 'BracketRight') return ']';
   return KEY_ALIASES[pressed] ?? pressed;
 }
 

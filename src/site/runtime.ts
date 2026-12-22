@@ -124,6 +124,14 @@ export const SITE_RUNTIME = String.raw`(function () {
     }, 900);
   }
 
+  // scrollIntoView would aim at where an entrance animation holds the element, not where it ends up.
+  function scrollToElement(target) {
+    var header = currentPage().querySelector('.is-sticky'), top = 0;
+    for (var el = target; el; el = el.offsetParent) top += el.offsetTop;
+    var room = header && header !== target ? header.offsetHeight + 24 : 24;
+    scrollTo({ top: Math.max(0, top - room), behavior: reduced ? 'auto' : 'smooth' });
+  }
+
   function act(el) {
     var target = byId(el.dataset.to);
     switch (el.dataset.act) {
@@ -131,7 +139,7 @@ export const SITE_RUNTIME = String.raw`(function () {
       case 'modal': if (target && !target.open) target.showModal(); break;
       case 'toggle': if (target) toggle(target, el); else el.setAttribute('aria-pressed', String(el.getAttribute('aria-pressed') !== 'true')); break;
       case 'submit': submit(el); break;
-      case 'scroll': if (target) target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); break;
+      case 'scroll': if (target) scrollToElement(target); break;
       case 'link': window.open(el.dataset.href, '_blank', 'noopener,noreferrer'); break;
       case 'menu': setMenu(el.closest('.c-navbar'), el.getAttribute('aria-expanded') !== 'true'); break;
       case 'close': el.closest('dialog').close(); break;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { findPage, useEditor } from '../../store/projectStore';
+import { ArrangePanel } from './ArrangePanel';
 import { BehaviorPanel } from './BehaviorPanel';
 import { ElementPanel } from './ElementPanel';
 import { PagePanel, ProjectPanel } from './ProjectPanel';
@@ -45,6 +46,7 @@ export function InspectorContent() {
           <p className="border-b border-ink-800 px-4 py-3 text-sm text-ink-400">
             {selectedIds.length > 1 ? t('inspector.multiSelection', { n: selectedIds.length }) : t('inspector.noSelection')}
           </p>
+          {selectedIds.length > 1 && <ArrangePanel />}
           <PagePanel />
           <ProjectPanel />
         </div>

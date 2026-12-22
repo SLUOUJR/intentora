@@ -111,6 +111,9 @@ function CanvasSettings() {
       <Row title={t('settings.snap')} hint={t('settings.snapHint')}>
         <Switch label={t('settings.snap')} checked={canvas.snap} onChange={(snap) => update('canvas', { snap })} testId="snap" />
       </Row>
+      <Row title={t('settings.guides')} hint={t('settings.guidesHint')}>
+        <Switch label={t('settings.guides')} checked={canvas.guides} onChange={(guides) => update('canvas', { guides })} testId="guides" />
+      </Row>
       <Row title={t('settings.steps')} hint={t('settings.stepsHint')}>
         <div className="grid w-72 max-w-full grid-cols-3 gap-2">
           <NumberInput label={t('settings.gridSize')} value={canvas.gridSize} min={2} max={64} onChange={(gridSize) => update('canvas', { gridSize })} />

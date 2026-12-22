@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LINE_HEIGHT,
   VIEWPORT_WIDTH,
   type Behavior,
   type CanvasElement,
@@ -83,6 +84,12 @@ export function createElement(shape: ShapeKind, frame: Frame, viewport: Viewport
       fontSize: 18,
       mobileFontSize: null,
       radius: shape === 'rect' ? tokens.radius : 0,
+      gradient: null,
+      opacity: 100,
+      shadow: 'none',
+      fontWeight: null,
+      textAlign: 'auto',
+      lineHeight: DEFAULT_LINE_HEIGHT,
     },
     imageData: null,
     groupId: null,

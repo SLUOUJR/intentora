@@ -36,6 +36,77 @@ export const icons = {
       <rect x="4" y="5" width="16" height="14" rx="2" />
     </Icon>
   ),
+  circle: (
+    <Icon>
+      <circle cx="12" cy="12" r="8" />
+    </Icon>
+  ),
+  alignLeft: (
+    <Icon>
+      <path d="M4 4v16" />
+      <rect x="8" y="6" width="12" height="4" rx="1" />
+      <rect x="8" y="14" width="7" height="4" rx="1" />
+    </Icon>
+  ),
+  alignCenterX: (
+    <Icon>
+      <path d="M12 4v2M12 10v4M12 18v2" />
+      <rect x="5" y="6" width="14" height="4" rx="1" />
+      <rect x="8" y="14" width="8" height="4" rx="1" />
+    </Icon>
+  ),
+  alignRight: (
+    <Icon>
+      <path d="M20 4v16" />
+      <rect x="4" y="6" width="12" height="4" rx="1" />
+      <rect x="9" y="14" width="7" height="4" rx="1" />
+    </Icon>
+  ),
+  alignTop: (
+    <Icon>
+      <path d="M4 4h16" />
+      <rect x="6" y="8" width="4" height="12" rx="1" />
+      <rect x="14" y="8" width="4" height="7" rx="1" />
+    </Icon>
+  ),
+  alignCenterY: (
+    <Icon>
+      <path d="M4 12h2M10 12h4M18 12h2" />
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="8" width="4" height="8" rx="1" />
+    </Icon>
+  ),
+  alignBottom: (
+    <Icon>
+      <path d="M4 20h16" />
+      <rect x="6" y="4" width="4" height="12" rx="1" />
+      <rect x="14" y="9" width="4" height="7" rx="1" />
+    </Icon>
+  ),
+  spaceX: (
+    <Icon>
+      <path d="M4 4v16M20 4v16" />
+      <rect x="9" y="7" width="6" height="10" rx="1" />
+    </Icon>
+  ),
+  spaceY: (
+    <Icon>
+      <path d="M4 4h16M4 20h16" />
+      <rect x="7" y="9" width="10" height="6" rx="1" />
+    </Icon>
+  ),
+  toFront: (
+    <Icon>
+      <rect x="9" y="4" width="11" height="11" rx="2" fill="currentColor" />
+      <path d="M6 9H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1" />
+    </Icon>
+  ),
+  toBack: (
+    <Icon>
+      <rect x="9" y="4" width="11" height="11" rx="2" />
+      <path d="M6 9H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1z" fill="currentColor" />
+    </Icon>
+  ),
   text: (
     <Icon>
       <path d="M5 6V4h14v2M12 4v16M9 20h6" />

@@ -1,27 +1,37 @@
 import type Konva from 'konva';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Group, Layer, Rect, Stage, Transformer } from 'react-konva';
+import { Group, Layer, Line, Rect, Stage, Transformer } from 'react-konva';
 import { LOCALES, useLocaleStore, useT } from '../../i18n';
 import { limitMove } from '../../model/bounds';
+import { alignToOthers, boundsOf, type Guide } from '../../model/guides';
 import { fontSizeFor, SCREEN_HEIGHT, VIEWPORT_WIDTH, type CanvasElement, type Frame, type ShapeKind } from '../../model/schema';
 import { snapFrame, snapLine, snapMove } from '../../model/snap';
 import { hasBehavior } from '../../prompt/describe';
 import { prefersReducedMotion } from '../../settings/motion';
 import type { Settings } from '../../settings/schema';
 import { useSettings } from '../../settings/store';
-import { findPage, useEditor } from '../../store/projectStore';
+import { findPage, useEditor, type DrawTool } from '../../store/projectStore';
 import { IconButton } from '../controls';
 import { icons } from '../icons';
 import { useUi } from '../../store/uiStore';
 import { useCompactLayout } from '../useCompactLayout';
 import { DeviceShell, FirstScreenGuide } from './DeviceShell';
 import { ElementNode, type PreviewState } from './ElementNode';
+import { useFontVersion, useSiteFonts } from './fonts';
+import { fitTextFrame } from './text';
+import { TextEditor } from './TextEditor';
 import { SHELL_SIZE, useCanvasTheme } from './theme';
 import { lerp, lerpFrame, useViewportMorph } from './useViewportMorph';
 
 const TOAST_MS = 2200;
 
 const ARTBOARD_MARGIN = 48;
+// Leaves space under the site for the button that makes the page longer.
+const ARTBOARD_BOTTOM = 76;
+const PAGE_STEP = 600;
+const MAX_PAGE_HEIGHT = 20_000;
+// How close, in screen pixels, a dragged edge must be to line up with another.
+const GUIDE_REACH = 6;
 // Room for the floating controls: the toolbar sits above the site on desktop and
 // below it on phones, where the zoom control takes the top corner.
 const CONTROLS_TOP = 78;
@@ -78,6 +88,12 @@ function normalize(start: Point, end: Point): Frame {
   };
 }
 
+// The corner follows the longer side of the drag, wherever it is heading.
+function squareCorner(start: Point, end: Point): Point {
+  const side = Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y));
+  return { x: start.x + (end.x < start.x ? -side : side), y: start.y + (end.y < start.y ? -side : side) };
+}
+
 function frameForShape(shape: ShapeKind, start: Point, end: Point): Frame {
   const dragged = Math.abs(end.x - start.x) > DRAG_THRESHOLD || Math.abs(end.y - start.y) > DRAG_THRESHOLD;
   if (!dragged) return { x: Math.round(start.x), y: Math.round(start.y), ...DEFAULT_SIZE[shape] };
@@ -105,11 +121,13 @@ export function CanvasView() {
   const selectedIds = useEditor((state) => state.selectedIds);
   const canvasSettings = useSettings((state) => state.settings.canvas);
   const grid = canvasSettings.snap ? canvasSettings.gridSize : null;
-  const { select, addElement, moveElements, setFrame } = useEditor.getState();
+  const { select, selectOnly, addElement, moveElements, setFrame, setPageHeight } = useEditor.getState();
+  useSiteFonts(project.tokens.fonts);
+  const fontVersion = useFontVersion();
   const page = findPage(project, activePageId);
   const compact = useCompactLayout();
   const artboardTop = (compact ? COMPACT_CONTROLS_TOP : CONTROLS_TOP) + SHELL_SIZE[viewport].top;
-  const artboardBottom = compact ? (previewing ? COMPACT_PREVIEW_BOTTOM : COMPACT_ARTBOARD_BOTTOM) : ARTBOARD_MARGIN;
+  const artboardBottom = compact ? (previewing ? COMPACT_PREVIEW_BOTTOM : COMPACT_ARTBOARD_BOTTOM) : ARTBOARD_BOTTOM;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
@@ -123,7 +141,9 @@ export function CanvasView() {
   const [scroll, setScroll] = useState<Point>({ x: 0, y: 0 });
   // How far the site is scrolled inside the device while previewing.
   const [pageScroll, setPageScroll] = useState(0);
-  const [draft, setDraft] = useState<{ start: Point; end: Point; mode: 'draw' | 'marquee' } | null>(null);
+  const [draft, setDraft] = useState<{ start: Point; end: Point; mode: 'draw' | 'marquee'; square?: boolean } | null>(null);
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const siteWidth = VIEWPORT_WIDTH[viewport];
   const siteHeight = page.canvasHeight[viewport];
@@ -228,12 +248,16 @@ export function CanvasView() {
     if (!pointer) return null;
     return {
       x: Math.min(Math.max(0, (pointer.x - offset.x) / zoom), siteWidth),
-      y: Math.min(Math.max(0, (pointer.y - offset.y) / zoom), siteHeight),
+      // A page grows downwards, so drawing may continue below its end.
+      y: Math.min(Math.max(0, (pointer.y - offset.y) / zoom), MAX_PAGE_HEIGHT),
     };
   };
 
-  const drawnFrame = (shape: ShapeKind, start: Point, end: Point): Frame => {
-    const frame = frameForShape(shape, start, end);
+  const drawnFrame = (drawTool: DrawTool, start: Point, end: Point, square: boolean): Frame => {
+    const shape = drawTool === 'circle' ? 'rect' : drawTool;
+    const isSquare = drawTool === 'circle' || (square && shape !== 'line');
+    const frame = frameForShape(shape, start, isSquare ? squareCorner(start, end) : end);
+    if (isSquare) frame.width = frame.height = Math.min(frame.width, frame.height);
     if (!grid) return frame;
     return shape === 'line' ? snapLine(frame, grid) : snapFrame(frame, grid);
   };
@@ -318,7 +342,7 @@ export function CanvasView() {
     if (!draft) return;
     const stage = event.target.getStage();
     const point = stage ? toArtboard(stage) : null;
-    if (point) setDraft({ ...draft, end: point });
+    if (point) setDraft({ ...draft, end: point, square: 'shiftKey' in event.evt && event.evt.shiftKey });
   };
 
   const handleStagePointerUp = (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
@@ -329,7 +353,9 @@ export function CanvasView() {
     if (!draft) return;
     setDraft(null);
     if (draft.mode === 'draw' && tool !== 'select') {
-      addElement(tool, drawnFrame(tool, draft.start, draft.end));
+      addElement(tool, drawnFrame(tool, draft.start, draft.end, draft.square ?? false));
+      // New text is ready to type; on phones the edit sheet does that job.
+      if (tool === 'text' && !compact) setEditingId(useEditor.getState().selectedIds[0] ?? null);
       return;
     }
     const area = normalize(draft.start, draft.end);
@@ -379,8 +405,18 @@ export function CanvasView() {
     const origins = dragOriginRef.current;
     const origin = origins?.get(id);
     if (!origins || !origin) return;
+    const frames = [...origins.values()];
     const wanted = grid ? snapMove(origin, x - origin.x, y - origin.y, grid) : { dx: x - origin.x, dy: y - origin.y };
-    const move = limitMove([...origins.values()], wanted.dx, wanted.dy, viewport);
+    if (canvasSettings.guides && !grid) {
+      const box = boundsOf(frames);
+      const others = page.elements.flatMap((element) => (element.frames[viewport] && !origins.has(element.id) ? [element.frames[viewport]] : []));
+      const site: Frame = { x: 0, y: 0, width: siteWidth, height: 0 };
+      const aligned = alignToOthers({ ...box, x: box.x + wanted.dx, y: box.y + wanted.dy }, [site, ...others], GUIDE_REACH / zoom);
+      wanted.dx += aligned.dx;
+      wanted.dy += aligned.dy;
+      setGuides(aligned.guides);
+    }
+    const move = limitMove(frames, wanted.dx, wanted.dy, viewport);
     for (const [elementId, start] of origins) {
       nodesRef.current.get(elementId)?.position({ x: start.x + move.dx, y: start.y + move.dy });
     }
@@ -390,6 +426,7 @@ export function CanvasView() {
     const origins = dragOriginRef.current;
     const origin = origins?.get(id);
     dragOriginRef.current = null;
+    setGuides([]);
     if (!origins || !origin) {
       const frame = page.elements.find((element) => element.id === id)?.frames[viewport];
       if (frame) nodesRef.current.get(id)?.position({ x: frame.x, y: frame.y });
@@ -407,15 +444,28 @@ export function CanvasView() {
     node.scale({ x: 1, y: 1 });
     const resized = { x: Math.round(node.x()), y: Math.round(node.y()), width, height };
     const next = grid && element.shape !== 'line' ? snapFrame(resized, grid, frame) : resized;
+    const fitted = fitTextFrame(element, next, viewport, project.tokens);
     // React skips props that end up unchanged, so the node is moved back by hand.
-    node.position({ x: next.x, y: next.y });
-    setFrame(id, next);
+    node.position({ x: fitted.x, y: fitted.y });
+    setFrame(id, fitted, selectedIds.length > 1 ? `resize:${selectedIds.join()}` : undefined);
   };
 
   const handleEditText = (id: string) => {
     if (previewing) return;
-    select([id]);
-    requestAnimationFrame(() => document.getElementById('element-text-input')?.focus());
+    selectOnly(id);
+    const element = page.elements.find((candidate) => candidate.id === id);
+    if (!element || element.shape === 'image' || element.shape === 'line') return;
+    if (compact) requestAnimationFrame(() => document.getElementById('element-text-input')?.focus());
+    else setEditingId(id);
+  };
+
+  const finishEditing = () => {
+    setEditingId(null);
+    const { project: current, deleteSelected } = useEditor.getState();
+    const element = findPage(current, activePageId).elements.find((candidate) => candidate.id === editingId);
+    if (element?.shape !== 'text' || element.text.trim()) return;
+    selectOnly(element.id);
+    deleteSelected();
   };
 
   const handleWheel = (event: Konva.KonvaEventObject<WheelEvent>) => {
@@ -431,11 +481,13 @@ export function CanvasView() {
     setScroll((current) => clampScroll({ x: current.x + (event.evt.shiftKey ? event.evt.deltaY : event.evt.deltaX), y: current.y + (event.evt.shiftKey ? 0 : event.evt.deltaY) }));
   };
 
-  const draftFrame = draft ? (draft.mode === 'draw' && tool !== 'select' ? drawnFrame(tool, draft.start, draft.end) : normalize(draft.start, draft.end)) : null;
+  const draftFrame = draft ? (draft.mode === 'draw' && tool !== 'select' ? drawnFrame(tool, draft.start, draft.end, draft.square ?? false) : normalize(draft.start, draft.end)) : null;
   const previewFor = (frame: Frame): PreviewState | null =>
     previewing
       ? { run: previewRun, inView: frame.y - pageScroll < deviceHeight * 0.92, reducedMotion, onAction: handlePreviewAction }
       : null;
+  const editing = previewing || morphing ? undefined : page.elements.find((element) => element.id === editingId);
+  const editingFrame = editing?.frames[viewport];
   const visibleElements = page.elements.flatMap((element) => {
     const frame = element.frames[viewport];
     return frame ? [{ element, frame: lerpFrame(element.frames[morph.from] ?? frame, frame, morph.progress) }] : [];
@@ -487,13 +539,15 @@ export function CanvasView() {
               />
               {visibleElements.map(({ element, frame }) => (
                 <ElementNode
-                  key={element.id}
+                  // Text measured with a fallback font keeps its old line breaks until it is drawn anew.
+                  key={`${element.id}:${fontVersion}`}
                   element={element}
                   frame={frame}
                   fontSize={lerp(fontSizeFor(element.style, morph.from), fontSizeFor(element.style, viewport), morph.progress)}
                   tokens={project.tokens}
                   direction={project.siteDirection}
                   uiDirection={LOCALES[locale].dir}
+                  siteWidth={artboardWidth}
                   zoom={shownZoom}
                   selected={selectedIds.includes(element.id)}
                   componentLabel={element.component === 'shape' ? null : t(`component.${element.component}`)}
@@ -507,15 +561,20 @@ export function CanvasView() {
                   onTransformEnd={handleTransformEnd}
                   onEditText={handleEditText}
                   preview={previewFor(frame)}
+                  editing={element.id === editing?.id}
                 />
               ))}
               {!previewing && siteHeight > SCREEN_HEIGHT[viewport] && (
                 <FirstScreenGuide y={SCREEN_HEIGHT[viewport]} width={artboardWidth} zoom={shownZoom} label={t('canvas.firstScreen')} direction={LOCALES[locale].dir} />
               )}
+              {guides.map(({ axis, at, from, to }) => (
+                <Line key={axis} points={axis === 'x' ? [at, from, at, to] : [from, at, to, at]} stroke={theme.holo[3] ?? theme.guide} strokeWidth={1 / zoom} listening={false} />
+              ))}
               {draftFrame && (
                 <Rect
                   {...draftFrame}
                   height={Math.max(draftFrame.height, 1)}
+                  cornerRadius={draft?.mode === 'draw' && tool === 'circle' ? draftFrame.width / 2 : 0}
                   fill={draft?.mode === 'marquee' ? 'rgba(134,211,255,0.14)' : 'rgba(185,168,255,0.16)'}
                   stroke={theme.guide}
                   strokeWidth={1 / zoom}
@@ -547,6 +606,31 @@ export function CanvasView() {
             />
           </Layer>
         </Stage>
+      )}
+
+      {editing && editingFrame && (
+        <TextEditor
+          key={editing.id}
+          element={editing}
+          project={project}
+          viewport={viewport}
+          box={{ x: offset.x + editingFrame.x * zoom, y: offset.y + editingFrame.y * zoom, width: editingFrame.width * zoom, height: editingFrame.height * zoom }}
+          zoom={zoom}
+          onDone={finishEditing}
+        />
+      )}
+
+      {!compact && !previewing && !morphing && hasSize && siteHeight < MAX_PAGE_HEIGHT && (viewport === 'desktop' || page.mobileLayout === 'custom') && (
+        <button
+          type="button"
+          data-testid="extend-page"
+          onClick={() => setPageHeight(siteHeight + PAGE_STEP)}
+          className="glass-strong absolute flex h-9 -translate-x-1/2 items-center gap-2 rounded-xl px-3 text-[13px] font-medium whitespace-nowrap text-ink-200 hover:text-ink-100"
+          style={{ left: offset.x + (siteWidth * zoom) / 2, top: offset.y + siteHeight * zoom + 20 }}
+        >
+          {icons.plus}
+          {t('canvas.extend')}
+        </button>
       )}
 
       {toast && (

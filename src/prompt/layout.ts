@@ -27,6 +27,21 @@ function readingOrder(a: LayoutNode, b: LayoutNode, direction: 'ltr' | 'rtl'): n
   return aStart - bStart;
 }
 
+const isSolid = ({ element }: LayoutNode) => element.shape === 'image' || element.style.fill !== null;
+
+// The smallest shape around an element is its parent, unless another shape was
+// painted between them: a decoration behind a card must not claim the card's button.
+function parentOf(node: LayoutNode, index: number, nodes: LayoutNode[]): LayoutNode | null {
+  const around = nodes.flatMap((candidate, position) =>
+    candidate !== node && CONTAINER_SHAPES.has(candidate.element.shape) && contains(candidate.frame, node.frame) ? [{ candidate, position }] : [],
+  );
+  const beneath = around.filter(({ position }) => position < index);
+  const surface = beneath.filter(({ candidate }) => isSolid(candidate)).at(-1)?.position ?? 0;
+  const reachable = beneath.length > 0 ? beneath.filter(({ position }) => position >= surface) : around;
+  const area = ({ frame }: LayoutNode) => frame.width * frame.height;
+  return reachable.reduce<LayoutNode | null>((best, { candidate }) => (!best || area(candidate) < area(best) ? candidate : best), null);
+}
+
 // Nesting is inferred from geometry: an element drawn fully inside a larger shape
 // is treated as its child, which is how designers think about sketches.
 export function buildLayoutTree(page: Page, viewport: Viewport, direction: 'ltr' | 'rtl'): LayoutNode[] {
@@ -36,13 +51,8 @@ export function buildLayoutTree(page: Page, viewport: Viewport, direction: 'ltr'
   });
 
   const roots: LayoutNode[] = [];
-  for (const node of nodes) {
-    let parent: LayoutNode | null = null;
-    for (const candidate of nodes) {
-      if (candidate === node || !CONTAINER_SHAPES.has(candidate.element.shape)) continue;
-      if (!contains(candidate.frame, node.frame)) continue;
-      if (!parent || candidate.frame.width * candidate.frame.height < parent.frame.width * parent.frame.height) parent = candidate;
-    }
+  for (const [index, node] of nodes.entries()) {
+    const parent = parentOf(node, index, nodes);
     (parent ? parent.children : roots).push(node);
   }
 

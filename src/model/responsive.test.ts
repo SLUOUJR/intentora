@@ -69,4 +69,38 @@ describe('arrangeMobile', () => {
     arrange([hidden]);
     expect(hidden.frames.mobile).toBeNull();
   });
+
+  it('reads a text column before the picture beside it', () => {
+    const { frame } = arrange([
+      element('Picture', { x: 120, y: 190, width: 440, height: 500 }),
+      element('Title', { x: 700, y: 210, width: 620, height: 170 }, { shape: 'text', text: 'Title' }),
+      element('Intro', { x: 760, y: 420, width: 560, height: 100 }, { shape: 'text', text: 'Intro' }),
+      element('Action', { x: 1090, y: 570, width: 230, height: 60 }),
+    ], 'rtl');
+    const order = ['Title', 'Intro', 'Action', 'Picture'].map((name) => frame(name).y);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('keeps overlapping shapes together as one scaled picture', () => {
+    const { frame } = arrange([
+      element('Card', { x: 200, y: 100, width: 600, height: 400 }),
+      element('Note', { x: 100, y: 300, width: 300, height: 100 }),
+    ]);
+    const scale = 358 / 700;
+    expect(frame('Note').x).toBe(16);
+    expect(frame('Card').x - frame('Note').x).toBeCloseTo(100 * scale, 0);
+    expect(frame('Card').width).toBe(Math.round(600 * scale));
+  });
+
+  it('keeps each question with its answer', () => {
+    const text = (name: string, x: number, y: number) => element(name, { x, y, width: 500, height: 30 }, { shape: 'text', text: name });
+    const { frame } = arrange([text('Q1', 120, 100), text('Q2', 740, 100), text('A1', 120, 140), text('A2', 740, 140)]);
+    const order = ['Q1', 'A1', 'Q2', 'A2'].map((name) => frame(name).y);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('settles shapes that only touch at a corner', () => {
+    const { frame } = arrange([element('A', { x: 100, y: 100, width: 500, height: 200 }), element('B', { x: 590, y: 120, width: 500, height: 200 })]);
+    expect(frame('A').y).not.toBe(frame('B').y);
+  });
 });

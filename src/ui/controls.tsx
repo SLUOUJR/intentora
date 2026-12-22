@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 const inputClass = 'field px-2.5 py-1.5 text-sm';
 
@@ -14,8 +14,9 @@ export function Section({ title, children, action }: { title: string; children: 
   );
 }
 
-export function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId();
+export function Field({ label, inputId, children }: { label: string; inputId?: string | undefined; children: (id: string) => ReactNode }) {
+  const generated = useId();
+  const id = inputId ?? generated;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-xs text-ink-300">
@@ -35,7 +36,8 @@ export function TextInput({
   maxLength = 200,
   dir,
   inputId,
-  list,
+  suggestions,
+  required = false,
 }: {
   label: string;
   value: string;
@@ -45,14 +47,17 @@ export function TextInput({
   maxLength?: number;
   dir?: 'ltr' | 'rtl' | 'auto';
   inputId?: string;
-  list?: string;
+  suggestions?: readonly string[];
+  // The field may be emptied while typing, but an empty value is never saved.
+  required?: boolean;
 }) {
+  const [emptied, setEmptied] = useState(false);
   return (
-    <Field label={label}>
+    <Field label={label} inputId={inputId}>
       {(id) =>
         multiline ? (
           <textarea
-            id={inputId ?? id}
+            id={id}
             className={`${inputClass} min-h-[72px] resize-y leading-relaxed`}
             value={value}
             placeholder={placeholder}
@@ -61,16 +66,31 @@ export function TextInput({
             onChange={(event) => onChange(event.target.value)}
           />
         ) : (
+          <>
           <input
-            id={inputId ?? id}
+            id={id}
             className={inputClass}
-            value={value}
+            value={emptied ? '' : value}
             placeholder={placeholder}
             maxLength={maxLength}
             dir={dir ?? 'auto'}
-            list={list}
-            onChange={(event) => onChange(event.target.value)}
+            list={suggestions && `${id}-suggestions`}
+            onChange={(event) => {
+              const text = event.target.value;
+              const isMissing = required && !text.trim();
+              setEmptied(isMissing);
+              if (!isMissing) onChange(text);
+            }}
+            onBlur={() => setEmptied(false)}
           />
+          {suggestions && (
+            <datalist id={`${id}-suggestions`}>
+              {suggestions.map((suggestion) => (
+                <option key={suggestion} value={suggestion} />
+              ))}
+            </datalist>
+          )}
+          </>
         )
       }
     </Field>
@@ -92,6 +112,10 @@ export function NumberInput({
   max: number;
   step?: number;
 }) {
+  // Half-typed numbers such as the 4 of 48 may be below the minimum; they wait here.
+  const [draft, setDraft] = useState<string | null>(null);
+  const decimals = String(step).split('.')[1]?.length ?? 0;
+  const settle = (next: number) => Number(Math.min(max, Math.max(min, next)).toFixed(decimals));
   return (
     <Field label={label}>
       {(id) => (
@@ -100,13 +124,20 @@ export function NumberInput({
           type="number"
           dir="ltr"
           className={`${inputClass} tabular-nums`}
-          value={Number.isFinite(value) ? value : 0}
+          value={draft ?? (Number.isFinite(value) ? value : 0)}
           min={min}
           max={max}
           step={step}
           onChange={(event) => {
             const next = event.target.valueAsNumber;
-            if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, Math.round(next))));
+            const complete = Number.isFinite(next) && next >= min;
+            setDraft(complete ? null : event.target.value);
+            if (complete) onChange(settle(next));
+          }}
+          onBlur={() => {
+            const typed = draft === null || draft === '' ? Number.NaN : Number(draft);
+            if (Number.isFinite(typed) && settle(typed) !== value) onChange(settle(typed));
+            setDraft(null);
           }}
         />
       )}
@@ -151,6 +182,7 @@ export function ColorInput({
   onChange: (value: string | null) => void;
   noneLabel?: string;
 }) {
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <Field label={label}>
       {(id) => (
@@ -162,9 +194,22 @@ export function ColorInput({
             value={value ?? '#000000'}
             onChange={(event) => onChange(event.target.value)}
           />
-          <span dir="ltr" className="font-mono text-xs text-ink-300 uppercase">
-            {value ?? '—'}
-          </span>
+          <input
+            dir="ltr"
+            aria-label={`${label} #`}
+            className="field w-[5.5rem] min-w-0 px-2 py-1.5 font-mono text-xs uppercase"
+            value={draft ?? value ?? ''}
+            placeholder="—"
+            maxLength={7}
+            spellCheck={false}
+            onChange={(event) => {
+              const text = event.target.value.trim();
+              setDraft(text);
+              const digits = /^#?([0-9a-f]{6})$/i.exec(text)?.[1];
+              if (digits) onChange(`#${digits.toLowerCase()}`);
+            }}
+            onBlur={() => setDraft(null)}
+          />
           {noneLabel && value && (
             <button type="button" className="ms-auto text-xs text-ink-400 hover:text-ink-100" onClick={() => onChange(null)}>
               {noneLabel}

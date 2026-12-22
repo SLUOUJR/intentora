@@ -89,7 +89,7 @@ export function CheckDialog({ onClose }: { onClose: () => void }) {
               <li key={`${finding.code}-${finding.elementId ?? finding.pageId}-${finding.viewport ?? ''}-${index}`}>
                 <button type="button" onClick={() => reveal(finding)} className="flex w-full items-start gap-3 px-5 py-3 text-start transition-colors hover:bg-ink-850">
                   <SeverityBadge severity={finding.severity} />
-                  <span className="min-w-0 flex-1 text-sm text-ink-100" dir="auto">
+                  <span className="min-w-0 flex-1 text-sm text-ink-100">
                     {t(`finding.${finding.code}`, finding.params)}
                     <span className="mt-0.5 block text-xs text-ink-500">
                       {pageName(finding.pageId)}

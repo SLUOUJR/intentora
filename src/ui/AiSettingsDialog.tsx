@@ -87,14 +87,9 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
                 value={draft.model}
                 dir="ltr"
                 placeholder={t('ai.modelPlaceholder', { hint: preset.modelHint })}
-                list="ai-models"
+                suggestions={models}
                 onChange={(model) => update({ model })}
               />
-              <datalist id="ai-models">
-                {models.map((model) => (
-                  <option key={model} value={model} />
-                ))}
-              </datalist>
             </div>
             <Button variant="outline" onClick={() => void loadModels()} disabled={!baseUrlValid || modelsTask.running}>
               {modelsTask.running ? t('ai.loadingModels') : t('ai.loadModels')}

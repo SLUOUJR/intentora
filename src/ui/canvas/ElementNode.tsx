@@ -1,7 +1,10 @@
 import Konva from 'konva';
 import { useEffect, useRef, useState } from 'react';
 import { Circle, Group, Image as KonvaImage, Label, Line, Rect, Tag, Text } from 'react-konva';
-import type { Animation, CanvasElement, DesignTokens, Frame } from '../../model/schema';
+import { fontWeightOf, gradientLine, shadowOf, textAlignOf, textDirectionOf, withOpacity } from '../../model/appearance';
+import { HEADING_SIZE, type Animation, type CanvasElement, type DesignTokens, type Frame } from '../../model/schema';
+import { menuLabels } from '../../site/targets';
+import { canvasFont } from './fonts';
 import { PLACEHOLDER_STROKE, UI_FONT, useCanvasTheme } from './theme';
 
 const LINE_HIT_PADDING = 6;
@@ -144,6 +147,11 @@ function coverCrop(image: HTMLImageElement, frame: Frame) {
   return { x: 0, y: (image.height - height) / 2, width: image.width, height };
 }
 
+// Marks shrink with the page below this zoom, or they would cover it.
+const FULL_MARK_ZOOM = 0.4;
+const NAV_INSET = 32;
+const NAV_BRAND_SCALE = 1.15;
+
 interface ElementNodeProps {
   element: CanvasElement;
   frame: Frame;
@@ -151,6 +159,7 @@ interface ElementNodeProps {
   tokens: DesignTokens;
   direction: 'ltr' | 'rtl';
   uiDirection: 'ltr' | 'rtl';
+  siteWidth: number;
   zoom: number;
   selected: boolean;
   componentLabel: string | null;
@@ -164,6 +173,8 @@ interface ElementNodeProps {
   onTransformEnd: (id: string, node: Konva.Group) => void;
   onEditText: (id: string) => void;
   preview: PreviewState | null;
+  // The words are being typed in a field on top of the canvas.
+  editing?: boolean;
 }
 
 export function ElementNode({
@@ -173,6 +184,7 @@ export function ElementNode({
   tokens,
   direction,
   uiDirection,
+  siteWidth,
   zoom,
   selected,
   componentLabel,
@@ -186,6 +198,7 @@ export function ElementNode({
   onTransformEnd,
   onEditText,
   preview,
+  editing = false,
 }: ElementNodeProps) {
   const theme = useCanvasTheme();
   const image = useHtmlImage(element.imageData);
@@ -232,8 +245,29 @@ export function ElementNode({
   const markInset = Math.min(MARK_INSET * px, frame.width / 2);
   const { style } = element;
   const isLine = element.shape === 'line';
-  const fontFamily = `${fontSize >= 28 ? tokens.fonts.heading : tokens.fonts.body}, Inter, 'Noto Sans Arabic', system-ui, sans-serif`;
-  const align = element.shape === 'text' ? (direction === 'rtl' ? 'right' : 'left') : 'center';
+  const visible = (hex: string) => withOpacity(hex, style.opacity);
+  const shadow = shadowOf(style);
+  const shadowProps = shadow ? { shadowColor: shadow.color, shadowBlur: shadow.blur, shadowOffsetY: shadow.y } : {};
+  const gradient = style.fill && style.gradient ? { line: gradientLine(style.gradient.angle, frame.width, frame.height), stops: [0, visible(style.fill), 1, visible(style.gradient.to)] } : null;
+  const isText = element.shape === 'text';
+  const textProps = {
+    height: isText ? undefined : frame.height,
+    verticalAlign: isText ? 'top' : 'middle',
+    fontSize,
+    fontFamily: canvasFont(tokens, style.fontSize >= HEADING_SIZE),
+    fontStyle: String(fontWeightOf(style)),
+    lineHeight: style.lineHeight,
+    fill: isText ? visible(style.textColor) : style.textColor,
+    direction: textDirectionOf(element.text, direction),
+    listening: false,
+  };
+  // Text runs to the edge of its box, so its mark goes just outside unless the site ends there.
+  const markSize = 5 * px * Math.min(1, zoom / FULL_MARK_ZOOM);
+  const markGap = markSize * 1.8;
+  const markBesideText = direction === 'rtl' ? Math.max(-markGap, markGap - frame.x) : Math.min(frame.width + markGap, siteWidth - frame.x - markGap);
+  const menu = element.component === 'navbar' && element.shape === 'rect' ? menuLabels(element.text) : [];
+  const startSide = direction === 'rtl' ? 'right' : 'left';
+  const endSide = direction === 'rtl' ? 'left' : 'right';
 
   return (
     <Group
@@ -277,8 +311,11 @@ export function ElementNode({
           width={frame.width}
           height={frame.height}
           cornerRadius={Math.min(style.radius, frame.width / 2, frame.height / 2)}
-          fill={style.fill ?? undefined}
-          stroke={style.stroke ?? (style.fill ? undefined : PLACEHOLDER_STROKE)}
+          {...shadowProps}
+          {...(gradient
+            ? { fillLinearGradientStartPoint: gradient.line.start, fillLinearGradientEndPoint: gradient.line.end, fillLinearGradientColorStops: gradient.stops }
+            : { fill: style.fill ? visible(style.fill) : undefined })}
+          stroke={style.stroke ? visible(style.stroke) : style.fill ? undefined : PLACEHOLDER_STROKE}
           strokeWidth={1}
           dash={style.fill || style.stroke ? undefined : [6, 4]}
           listening={false}
@@ -287,7 +324,7 @@ export function ElementNode({
 
       {element.shape === 'image' &&
         (image ? (
-          <KonvaImage image={image} width={frame.width} height={frame.height} crop={coverCrop(image, frame)} cornerRadius={style.radius} listening={false} />
+          <KonvaImage image={image} width={frame.width} height={frame.height} crop={coverCrop(image, frame)} cornerRadius={style.radius} opacity={style.opacity / 100} {...shadowProps} listening={false} />
         ) : (
           <>
             <Rect width={frame.width} height={frame.height} fill={tokens.colors.surface} stroke={style.stroke ?? PLACEHOLDER_STROKE} strokeWidth={1} cornerRadius={style.radius} listening={false} />
@@ -296,26 +333,18 @@ export function ElementNode({
           </>
         ))}
 
-      {isLine && <Rect width={Math.max(frame.width, 1)} height={Math.max(frame.height, 1)} fill={style.stroke ?? PLACEHOLDER_STROKE} listening={false} />}
+      {isLine && <Rect width={Math.max(frame.width, 1)} height={Math.max(frame.height, 1)} fill={visible(style.stroke ?? PLACEHOLDER_STROKE)} listening={false} />}
 
-      {element.text && element.shape !== 'image' && !isLine && (
-        <Text
-          text={element.text}
-          width={frame.width}
-          height={frame.height}
-          padding={element.shape === 'text' ? 0 : 12}
-          fontSize={fontSize}
-          fontFamily={fontFamily}
-          fontStyle={fontSize >= 28 ? '600' : 'normal'}
-          lineHeight={1.25}
-          fill={style.textColor}
-          align={align}
-          verticalAlign={element.shape === 'text' ? 'top' : 'middle'}
-          direction={direction}
-          wrap="word"
-          ellipsis
-          listening={false}
-        />
+      {element.text && element.shape !== 'image' && !isLine && !editing && menu.length === 0 && (
+        <Text {...textProps} text={element.text} width={frame.width} padding={isText ? 0 : 12} align={textAlignOf(element, direction)} wrap="word" />
+      )}
+
+      {/* The running site puts the brand at the start and the links at the end. */}
+      {menu.length > 0 && !editing && (
+        <>
+          <Text {...textProps} text={menu[0]} x={NAV_INSET} width={frame.width - NAV_INSET * 2} align={startSide} fontSize={fontSize * NAV_BRAND_SCALE} fontStyle="700" wrap="none" />
+          <Text {...textProps} text={menu.slice(1).join('\u2003\u2002')} x={NAV_INSET} width={frame.width - NAV_INSET * 2} align={endSide} wrap="none" />
+        </>
       )}
 
       {previewing && hovered && (hover.effect === 'glow' || hover.effect === 'darken' || hover.effect === 'lighten') && (
@@ -359,13 +388,13 @@ export function ElementNode({
 
       {hasBehavior && !previewing && (
         <Circle
-          x={direction === 'rtl' ? markInset : frame.width - markInset}
+          x={isText ? markBesideText : direction === 'rtl' ? markInset : frame.width - markInset}
           y={Math.min(MARK_INSET * px, frame.height / 2)}
-          radius={5 * px}
+          radius={markSize}
           stroke={theme.shellInset}
-          strokeWidth={1.5 * px}
-          fillLinearGradientStartPoint={{ x: -5 * px, y: -5 * px }}
-          fillLinearGradientEndPoint={{ x: 5 * px, y: 5 * px }}
+          strokeWidth={markSize * 0.3}
+          fillLinearGradientStartPoint={{ x: -markSize, y: -markSize }}
+          fillLinearGradientEndPoint={{ x: markSize, y: markSize }}
           fillLinearGradientColorStops={theme.holoStops}
           listening={false}
         />

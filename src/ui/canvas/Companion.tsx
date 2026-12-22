@@ -5,6 +5,7 @@ import { useActivePage, useEditor } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
 import { icons } from '../icons';
 import { ElementNode } from './ElementNode';
+import { useFontVersion } from './fonts';
 
 const WIDTH: Record<Viewport, number> = { desktop: 208, mobile: 124 };
 const ignore = () => undefined;
@@ -17,6 +18,7 @@ export function Companion() {
   const viewport: Viewport = useEditor((state) => state.viewport) === 'desktop' ? 'mobile' : 'desktop';
   const open = useUi((state) => state.companion);
   const toggle = useUi((state) => state.toggleCompanion);
+  const fontVersion = useFontVersion();
   const scale = WIDTH[viewport] / VIEWPORT_WIDTH[viewport];
   const height = Math.round(SCREEN_HEIGHT[viewport] * scale);
   return (
@@ -36,7 +38,7 @@ export function Companion() {
           dir="ltr"
         >
           <Stage width={WIDTH[viewport]} height={height} listening={false}>
-            <Layer>
+            <Layer key={fontVersion}>
               <Group scaleX={scale} scaleY={scale}>
                 <Rect width={VIEWPORT_WIDTH[viewport]} height={SCREEN_HEIGHT[viewport]} fill={project.tokens.colors.background} />
                 {page.elements.map((element) => {
@@ -51,6 +53,7 @@ export function Companion() {
                         tokens={project.tokens}
                         direction={project.siteDirection}
                         uiDirection={project.siteDirection}
+                        siteWidth={VIEWPORT_WIDTH[viewport]}
                         zoom={scale}
                         selected={false}
                         componentLabel={null}

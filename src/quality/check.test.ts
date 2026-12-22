@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createElement } from '../model/factory';
+import { createElement, createProject } from '../model/factory';
 import { BEHAVIOR_PRESETS, presetBehavior } from '../model/presets';
 import { createSampleProject } from '../model/sample';
 import { behaviorSchema } from '../model/schema';
@@ -37,6 +37,19 @@ describe('spec check', () => {
 
     const codes = checkProject(project).map((finding) => finding.code);
     expect(codes).toEqual(expect.arrayContaining(['buttonNoAction', 'lowContrast', 'offCanvas', 'smallTapTarget', 'insecureLink', 'navigateNoTarget']));
+  });
+
+  it('measures contrast against the shape under the text', () => {
+    const project = createProject('Test');
+    const band = createElement('rect', { x: 0, y: 0, width: 1440, height: 400 }, 'desktop', project.tokens);
+    band.style.fill = '#ffffff';
+    const text = createElement('text', { x: 100, y: 100, width: 300, height: 40 }, 'desktop', project.tokens);
+    text.style.textColor = '#111111';
+    project.pages[0]?.elements.push(band, text);
+    const isLow = () => checkProject(project).some((finding) => finding.code === 'lowContrast');
+    expect(isLow()).toBe(false);
+    band.style.gradient = { to: '#222222', angle: 90 };
+    expect(isLow()).toBe(true);
   });
 
   it('flags pages nothing links to', () => {

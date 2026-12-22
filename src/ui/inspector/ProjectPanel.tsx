@@ -1,5 +1,6 @@
 import { useT } from '../../i18n';
 import { SITE_DIRECTIONS, type DesignTokens } from '../../model/schema';
+import { SUGGESTED_FONTS } from '../../site/fonts';
 import { findPage, useEditor } from '../../store/projectStore';
 import { Button, ColorInput, NumberInput, Section, SelectInput, TextInput } from '../controls';
 import { icons } from '../icons';
@@ -10,7 +11,8 @@ export function PagePanel() {
   const t = useT();
   const project = useEditor((state) => state.project);
   const activePageId = useEditor((state) => state.activePageId);
-  const { mutate, deletePage, matchDesktop } = useEditor.getState();
+  const viewport = useEditor((state) => state.viewport);
+  const { mutate, deletePage, matchDesktop, setPageHeight } = useEditor.getState();
   const page = findPage(project, activePageId);
   const edit = (key: string, recipe: (draft: typeof page) => void) =>
     mutate((draft) => recipe(findPage(draft, activePageId)), `${activePageId}:${key}`);
@@ -26,7 +28,7 @@ export function PagePanel() {
         ) : undefined
       }
     >
-      <TextInput label={t('page.name')} value={page.name} onChange={(value) => value.trim() && edit('name', (draft) => void (draft.name = value))} />
+      <TextInput label={t('page.name')} value={page.name} required onChange={(value) => edit('name', (draft) => void (draft.name = value))} />
       <TextInput
         label={t('page.path')}
         value={page.path}
@@ -37,6 +39,7 @@ export function PagePanel() {
         }}
       />
       <TextInput label={t('page.purpose')} value={page.purpose} multiline maxLength={4000} placeholder={t('page.purposePlaceholder')} onChange={(value) => edit('purpose', (draft) => void (draft.purpose = value))} />
+      {(viewport === 'desktop' || page.mobileLayout === 'custom') && <NumberInput label={t('page.height')} value={page.canvasHeight[viewport]} min={200} max={20000} onChange={setPageHeight} />}
       <div className="flex flex-col gap-1.5" data-testid="mobile-layout">
         <p className="text-xs text-ink-300">{t('page.mobileLayout')}</p>
         <div className="flex items-center gap-2 text-sm">
@@ -63,7 +66,7 @@ export function ProjectPanel() {
   return (
     <>
       <Section title={t('inspector.project')}>
-        <TextInput label={t('project.name')} value={project.name} onChange={(value) => value.trim() && edit('name', (draft) => void (draft.name = value))} />
+        <TextInput label={t('project.name')} value={project.name} required onChange={(value) => edit('name', (draft) => void (draft.name = value))} />
         <TextInput
           label={t('project.description')}
           value={project.description}
@@ -114,8 +117,8 @@ export function ProjectPanel() {
       </Section>
 
       <Section title={t('project.fonts')}>
-        <TextInput label={t('project.headingFont')} value={project.tokens.fonts.heading} dir="ltr" onChange={(value) => edit('fontHeading', (draft) => void (draft.tokens.fonts.heading = value))} />
-        <TextInput label={t('project.bodyFont')} value={project.tokens.fonts.body} dir="ltr" onChange={(value) => edit('fontBody', (draft) => void (draft.tokens.fonts.body = value))} />
+        <TextInput label={t('project.headingFont')} value={project.tokens.fonts.heading} dir="ltr" required suggestions={SUGGESTED_FONTS} onChange={(value) => edit('fontHeading', (draft) => void (draft.tokens.fonts.heading = value))} />
+        <TextInput label={t('project.bodyFont')} value={project.tokens.fonts.body} dir="ltr" required suggestions={SUGGESTED_FONTS} onChange={(value) => edit('fontBody', (draft) => void (draft.tokens.fonts.body = value))} />
         <NumberInput label={t('project.radius')} value={project.tokens.radius} min={0} max={64} onChange={(value) => edit('radius', (draft) => void (draft.tokens.radius = value))} />
       </Section>
     </>

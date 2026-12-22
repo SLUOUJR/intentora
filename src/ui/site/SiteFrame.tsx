@@ -28,6 +28,7 @@ export function SiteFrame({ html, device, route, onRoute }: { html: string; devi
   const { ref, size } = useSize();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const reportedRoute = useRef<string | null>(null);
+  const greetedUrl = useRef<string | null>(null);
   // A url of 'inline' means hosting failed and the page is shown through srcdoc instead.
   const [hosted, setHosted] = useState<{ html: string; url: string } | null>(null);
   const url = hosted?.html === html ? hosted.url : null;
@@ -56,11 +57,18 @@ export function SiteFrame({ html, device, route, onRoute }: { html: string; devi
       const message = event.data as { type?: unknown; route?: unknown } | null;
       if (message?.type !== 'intentora:route' || typeof message.route !== 'string') return;
       reportedRoute.current = message.route;
+      const justLoaded = greetedUrl.current !== url;
+      greetedUrl.current = url;
+      // A page picked while the site was still loading would otherwise be lost to the site's own first page.
+      if (justLoaded && route !== null && route !== message.route) {
+        frameRef.current.contentWindow?.postMessage({ type: 'intentora:go', route }, '*');
+        return;
+      }
       onRoute(message.route);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [onRoute]);
+  }, [onRoute, route, url]);
 
   useEffect(() => {
     if (route !== null && route !== reportedRoute.current) frameRef.current?.contentWindow?.postMessage({ type: 'intentora:go', route }, '*');

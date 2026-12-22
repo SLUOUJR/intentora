@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { applyComponent, suggestComponent } from '../../model/components';
-import { COMPONENT_TYPES, fontSizeFor, VIEWPORT_WIDTH, VIEWPORTS, type CanvasElement, type Frame } from '../../model/schema';
+import { COMPONENT_TYPES, FONT_WEIGHTS, fontSizeFor, SHADOWS, TEXT_ALIGNS, VIEWPORT_WIDTH, VIEWPORTS, type CanvasElement, type Frame } from '../../model/schema';
 import { findPage, useEditor } from '../../store/projectStore';
 import { Button, ColorInput, NumberInput, Section, SelectInput, TextInput } from '../controls';
+import { fitText, fitTextFrame } from '../canvas/text';
 import { icons } from '../icons';
+import { ArrangePanel } from './ArrangePanel';
 
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -55,8 +57,17 @@ export function ElementPanel({ element }: { element: CanvasElement }) {
   const { updateElement, setFrame, setVisibility } = useEditor.getState();
   const [imageError, setImageError] = useState(false);
   const frame = element.frames[viewport];
-  const edit = (key: string, recipe: (draft: CanvasElement) => void) => updateElement(element.id, recipe, `${element.id}:${key}`);
-  const updateFrame = (patch: Partial<Frame>) => frame && setFrame(element.id, { ...frame, ...patch });
+  const edit = (key: string, recipe: (draft: CanvasElement) => void) => updateElement(
+      element.id,
+      (draft) => {
+        recipe(draft);
+        fitText(draft, tokens);
+      },
+      `${element.id}:${key}`,
+    );
+  const updateFrame = (patch: Partial<Frame>) => frame && setFrame(element.id, fitTextFrame(element, { ...frame, ...patch }, viewport, tokens), `${element.id}:frame`);
+  const { style } = element;
+  const isPaintable = element.shape === 'rect' || element.shape === 'image';
   const showsText = element.shape !== 'image' && element.shape !== 'line';
 
   return (
@@ -101,14 +112,32 @@ export function ElementPanel({ element }: { element: CanvasElement }) {
             <NumberInput label="X" value={frame.x} min={0} max={VIEWPORT_WIDTH[viewport]} onChange={(x) => updateFrame({ x })} />
             <NumberInput label="Y" value={frame.y} min={0} max={20000} onChange={(y) => updateFrame({ y })} />
             <NumberInput label="W" value={frame.width} min={1} max={VIEWPORT_WIDTH[viewport]} onChange={(width) => updateFrame({ width })} />
-            <NumberInput label="H" value={frame.height} min={1} max={20000} onChange={(height) => updateFrame({ height })} />
+            {/* A text box is as tall as its words. */}
+            {element.shape !== 'text' && <NumberInput label="H" value={frame.height} min={1} max={20000} onChange={(height) => updateFrame({ height })} />}
           </div>
         )}
       </Section>
 
-      <Section title={t('project.colors')}>
+      <ArrangePanel />
+
+      <Section title={t('inspector.look')}>
         {element.shape === 'rect' && (
           <ColorInput label={t('inspector.fill')} value={element.style.fill} noneLabel={t('inspector.none')} onChange={(value) => edit('fill', (draft) => void (draft.style.fill = value))} />
+        )}
+        {element.shape === 'rect' && style.fill && (
+          <>
+            <ColorInput
+              label={t('inspector.gradient')}
+              value={style.gradient?.to ?? null}
+              noneLabel={t('inspector.none')}
+              onChange={(to) => edit('gradient', (draft) => void (draft.style.gradient = to ? { to, angle: draft.style.gradient?.angle ?? 135 } : null))}
+            />
+            {style.gradient && (
+              <NumberInput label={t('inspector.gradientAngle')} value={style.gradient.angle} min={0} max={360} onChange={(angle) => edit('gradientAngle', (draft) => {
+                  if (draft.style.gradient) draft.style.gradient.angle = angle;
+                })} />
+            )}
+          </>
         )}
         {element.shape !== 'text' && (
           <ColorInput label={t('inspector.stroke')} value={element.style.stroke} noneLabel={t('inspector.none')} onChange={(value) => edit('stroke', (draft) => void (draft.style.stroke = value))} />
@@ -136,11 +165,32 @@ export function ElementPanel({ element }: { element: CanvasElement }) {
             ) : (
               <NumberInput label={t('inspector.fontSize')} value={element.style.fontSize} min={6} max={400} onChange={(value) => edit('fontSize', (draft) => void (draft.style.fontSize = value))} />
             )}
+            <div className="grid grid-cols-2 gap-2">
+              <SelectInput
+                label={t('inspector.fontWeight')}
+                value={String(style.fontWeight ?? 'auto')}
+                options={[{ value: 'auto', label: t('settings.auto') }, ...FONT_WEIGHTS.map((weight) => ({ value: String(weight), label: t(`weight.${weight}`) }))]}
+                onChange={(value) => edit('fontWeight', (draft) => void (draft.style.fontWeight = FONT_WEIGHTS.find((weight) => String(weight) === value) ?? null))}
+              />
+              <SelectInput
+                label={t('inspector.textAlign')}
+                value={style.textAlign}
+                options={TEXT_ALIGNS.map((value) => ({ value, label: t(`textAlign.${value}`) }))}
+                onChange={(value) => edit('textAlign', (draft) => void (draft.style.textAlign = value))}
+              />
+            </div>
+            <NumberInput label={t('inspector.lineHeight')} value={style.lineHeight} min={0.8} max={3} step={0.05} onChange={(value) => edit('lineHeight', (draft) => void (draft.style.lineHeight = value))} />
           </>
         )}
-        {(element.shape === 'rect' || element.shape === 'image') && (
+        {isPaintable && (
           <NumberInput label={t('inspector.radius')} value={element.style.radius} min={0} max={1000} onChange={(value) => edit('radius', (draft) => void (draft.style.radius = value))} />
         )}
+        <div className="grid grid-cols-2 gap-2">
+          <NumberInput label={t('inspector.opacity')} value={style.opacity} min={0} max={100} onChange={(value) => edit('opacity', (draft) => void (draft.style.opacity = value))} />
+          {isPaintable && (
+            <SelectInput label={t('inspector.shadow')} value={style.shadow} options={SHADOWS.map((value) => ({ value, label: t(`shadow.${value}`) }))} onChange={(value) => edit('shadow', (draft) => void (draft.style.shadow = value))} />
+          )}
+        </div>
         <div className="flex flex-wrap gap-1.5">
           {Object.entries(tokens.colors).map(([name, value]) => (
             <button

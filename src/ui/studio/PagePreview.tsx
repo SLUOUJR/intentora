@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
-import { fontSizeFor, VIEWPORT_WIDTH, type Animation, type Behavior, type CanvasElement, type DesignTokens, type Viewport } from '../../model/schema';
+import { fontWeightOf, shadowOf, textAlignOf, withOpacity } from '../../model/appearance';
+import { fontSizeFor, HEADING_SIZE, VIEWPORT_WIDTH, type Animation, type Behavior, type CanvasElement, type DesignTokens, type Viewport } from '../../model/schema';
 
 const EASING_CSS: Record<Behavior['animation']['easing'], string> = {
   ease: 'ease',
@@ -79,26 +80,33 @@ export function PagePreview({
           const frame = element.frames[viewport];
           if (!frame) return null;
           const fontSize = fontSizeFor(element.style, viewport);
+          const { style } = element;
+          const visible = (hex: string) => withOpacity(hex, style.opacity);
+          const shadow = element.shape === 'rect' || element.shape === 'image' ? shadowOf(style) : null;
           const box: CSSProperties = {
             left: size(frame.x),
             top: size(frame.y),
             width: size(frame.width),
             height: size(Math.max(frame.height, 1)),
             borderRadius: size(element.style.radius),
-            background: element.shape === 'line' ? (element.style.stroke ?? undefined) : (element.style.fill ?? undefined),
-            border: element.shape === 'line' ? undefined : element.style.stroke ? `1px solid ${element.style.stroke}` : element.shape === 'rect' && !element.style.fill ? `1px dashed ${tokens.colors.muted}` : undefined,
+            background: element.shape === 'line' ? (style.stroke ? visible(style.stroke) : undefined) : !style.fill ? undefined : (style.gradient ? `linear-gradient(${style.gradient.angle}deg, ${visible(style.fill)}, ${visible(style.gradient.to)})` : visible(style.fill)),
+            border: element.shape === 'line' ? undefined : element.style.stroke ? `1px solid ${visible(element.style.stroke)}` : element.shape === 'rect' && !element.style.fill ? `1px dashed ${tokens.colors.muted}` : undefined,
+            boxShadow: shadow ? `0 ${size(shadow.y)} ${size(shadow.blur)} ${shadow.color}` : undefined,
             outline: element.id === highlightId ? '2px solid var(--color-signal)' : undefined,
           };
           const text: CSSProperties = {
-            color: element.style.textColor,
+            color: element.shape === 'text' ? visible(style.textColor) : style.textColor,
             fontSize: size(fontSize),
-            fontFamily: `"${fontSize >= 28 ? tokens.fonts.heading : tokens.fonts.body}", var(--font-sans)`,
-            fontWeight: fontSize >= 28 ? 600 : 400,
+            fontFamily: `"${element.style.fontSize >= HEADING_SIZE ? tokens.fonts.heading : tokens.fonts.body}", var(--font-sans)`,
+            fontWeight: fontWeightOf(style),
+            lineHeight: style.lineHeight,
+            textAlign: textAlignOf(element, direction),
+            flex: 1,
             padding: element.shape === 'text' ? 0 : size(12),
           };
           return (
-            <div key={element.id} data-element={element.id} className={`absolute flex overflow-hidden leading-tight ${element.shape === 'text' ? 'items-start' : 'items-center'} ${element.component === 'button' ? 'justify-center text-center' : ''}`} style={box}>
-              {element.imageData && <img src={element.imageData} alt="" className="absolute inset-0 size-full object-cover" />}
+            <div key={element.id} data-element={element.id} className={`absolute flex overflow-hidden ${element.shape === 'text' ? 'items-start' : 'items-center'}`} style={box}>
+              {element.imageData && <img src={element.imageData} alt="" className="absolute inset-0 size-full object-cover" style={{ opacity: style.opacity / 100 }} />}
               {element.shape === 'image' && !element.imageData && <span className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${tokens.colors.secondary}, ${tokens.colors.surface})` }} />}
               {element.text && element.shape !== 'image' && element.shape !== 'line' && <span style={text}>{element.text}</span>}
             </div>

@@ -1,4 +1,5 @@
-import { VIEWPORT_WIDTH, type CanvasElement, type Page, type Project, type Viewport } from '../model/schema';
+import { fontWeightOf } from '../model/appearance';
+import { DEFAULT_LINE_HEIGHT, VIEWPORT_WIDTH, type CanvasElement, type Page, type Project, type Shadow, type Viewport } from '../model/schema';
 import { colorReference, describeBehavior, elementLabel } from './describe';
 import { buildLayoutTree, describePlacement, flattenTree, type LayoutNode } from './layout';
 import { TARGET_PROFILES, type PromptTarget } from './targets';
@@ -95,18 +96,27 @@ function flowSection(pages: Page[]): string {
   return ['## Navigation flow', '', '```mermaid', 'flowchart LR', ...nodes, ...edges, '```', ''].join('\n');
 }
 
+const FULL_RADIUS = 999;
+const SHADOW_TEXT: Record<Exclude<Shadow, 'none'>, string> = { soft: 'a soft drop shadow', strong: 'a deep drop shadow', glow: 'a glow in its own color' };
+
 export function elementDetail(element: CanvasElement, project: Project): string[] {
   const details: string[] = [];
   if (element.text.trim()) details.push(`Content: “${quote(element.text)}”`);
   const fill = colorReference(element.style.fill, project.tokens);
   const isTextLike = element.shape === 'text';
   const style: string[] = [];
-  if (fill && !isTextLike) style.push(`background ${fill}`);
+  const { gradient, opacity, shadow, textAlign, lineHeight, fontWeight } = element.style;
+  if (fill && !isTextLike) style.push(gradient ? `background linear-gradient(${gradient.angle}deg, ${fill}, ${colorReference(gradient.to, project.tokens)})` : `background ${fill}`);
+  if (opacity < 100) style.push(`${opacity}% opacity${isTextLike || element.shape === 'image' ? '' : ' on the background and border'}`);
+  if (shadow !== 'none' && !isTextLike) style.push(SHADOW_TEXT[shadow]);
   if (element.text.trim()) {
     const mobile = element.style.mobileFontSize;
     style.push(`text ${colorReference(element.style.textColor, project.tokens)} at ~${element.style.fontSize}px${mobile !== null && mobile !== element.style.fontSize ? ` (~${mobile}px on mobile)` : ''}`);
+    if (fontWeight !== null) style.push(`font weight ${fontWeightOf(element.style)}`);
+    if (textAlign !== 'auto') style.push(`text aligned to the ${textAlign}`);
+    if (lineHeight !== DEFAULT_LINE_HEIGHT) style.push(`line height ${lineHeight}`);
   }
-  if (element.style.radius > 0 && !isTextLike) style.push(`radius ${element.style.radius}px`);
+  if (element.style.radius > 0 && !isTextLike) style.push(element.style.radius >= FULL_RADIUS ? 'fully rounded' : `radius ${element.style.radius}px`);
   if (style.length) details.push(`Style: ${style.join(', ')}`);
   if (element.shape === 'image') details.push('Image: use a placeholder with a descriptive alt text unless the asset is provided.');
   return details;
@@ -154,6 +164,7 @@ function accessibilityLines(page: Page): string[] {
   const hasMotion = page.elements.some((element) => element.behavior.animation.type !== 'none' || element.behavior.appear.trigger !== 'immediate');
   return [
     'Use semantic landmarks (header, nav, main, footer) and one h1 per page.',
+    'On touch screens every control has a tap area of at least 44×44px, reaching past its drawn shape when that is smaller.',
     'All interactive elements are reachable by keyboard and show a visible focus ring.',
     ...(has('image') ? ['Images have meaningful alt text; decorative ones use alt="".'] : []),
     ...(has('input') ? ['Inputs have visible labels and announce errors with aria-describedby.'] : []),

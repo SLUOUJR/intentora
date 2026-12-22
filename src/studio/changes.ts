@@ -83,6 +83,10 @@ function sharedShifts(before: Page, after: Page, viewport: Viewport): { lines: s
   };
 }
 
+function gradientText({ style }: CanvasElement, project: Project): string {
+  return style.gradient ? `to ${colorReference(style.gradient.to, project.tokens) ?? 'none'} at ${style.gradient.angle}deg` : 'none';
+}
+
 function elementLines(before: CanvasElement, after: CanvasElement, previous: Project, next: Project, skip: (viewport: Viewport) => boolean, mobileType: boolean): string[] {
   const color = (hex: string | null, project: Project) => colorReference(hex, project.tokens) ?? 'none';
   const oldBehavior = describeBehavior(before, previous);
@@ -97,6 +101,12 @@ function elementLines(before: CanvasElement, after: CanvasElement, previous: Pro
     ...change('Text color', color(before.style.textColor, previous), color(after.style.textColor, next)),
     ...change('Font size', `${before.style.fontSize}px`, `${after.style.fontSize}px`),
     ...(mobileType ? change('Mobile font size', `${before.style.mobileFontSize ?? before.style.fontSize}px`, `${after.style.mobileFontSize ?? after.style.fontSize}px`) : []),
+    ...change('Gradient', gradientText(before, previous), gradientText(after, next)),
+    ...change('Opacity', `${before.style.opacity}%`, `${after.style.opacity}%`),
+    ...change('Shadow', before.style.shadow, after.style.shadow),
+    ...change('Font weight', String(before.style.fontWeight ?? 'automatic'), String(after.style.fontWeight ?? 'automatic')),
+    ...change('Text alignment', before.style.textAlign, after.style.textAlign),
+    ...change('Line height', String(before.style.lineHeight), String(after.style.lineHeight)),
     ...change('Corner radius', `${before.style.radius}px`, `${after.style.radius}px`),
     ...(before.imageData === after.imageData ? [] : [after.imageData ? 'The image was replaced.' : 'The image was removed; use a placeholder.']),
     ...oldBehavior.filter((line) => !newBehavior.includes(line)).map((line) => `Remove behavior: ${line}`),

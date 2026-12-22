@@ -105,4 +105,22 @@ describe('compileSite', () => {
     expect(compileSite(project).html).not.toContain('postMessage');
     expect(compileSite(project, { bridge: true }).html).toContain('postMessage');
   });
+
+  it('keeps a button with the card under it, not with a decoration behind the card', () => {
+    const project = createProject('Test');
+    const at = (x: number, y: number, width: number, height: number) => createElement('rect', { x, y, width, height }, 'desktop', project.tokens);
+    const [halo, card, button] = [at(300, 300, 300, 300), at(100, 100, 400, 500), at(350, 400, 100, 50)];
+    project.pages[0]?.elements.push(halo, card, button);
+    const { doc } = parse(project);
+    expect(doc.querySelector('#e3')?.parentElement?.id).toBe('e2');
+  });
+
+  it('leaves dialogs and what is on them out of the page height', () => {
+    const project = projectWith(() => undefined, (element) => {
+      element.component = 'modal';
+      element.frames.desktop = { x: 100, y: 2000, width: 400, height: 300 };
+    });
+    project.pages[0]?.elements.push(createElement('text', { x: 120, y: 2100, width: 200, height: 40 }, 'desktop', project.tokens));
+    expect(parse(project).html).toContain('.stage{height:calc(160*var(--u))}');
+  });
 });

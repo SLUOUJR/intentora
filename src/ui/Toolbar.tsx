@@ -8,6 +8,7 @@ import { useCompactLayout } from './useCompactLayout';
 const TOOLS = [
   { tool: 'select', icon: icons.select, label: 'tools.select' },
   { tool: 'rect', icon: icons.rect, label: 'tools.rect' },
+  { tool: 'circle', icon: icons.circle, label: 'tools.circle' },
   { tool: 'text', icon: icons.text, label: 'tools.text' },
   { tool: 'image', icon: icons.image, label: 'tools.image' },
   { tool: 'line', icon: icons.line, label: 'tools.line' },

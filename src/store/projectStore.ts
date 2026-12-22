@@ -1,13 +1,18 @@
 import { create } from 'zustand';
+import { alignFrames, distributeFrames, type Alignment, type Axis } from '../model/arrange';
 import { limitMove, settleProject } from '../model/bounds';
 import { createElement, createId, createPage, createProject, deriveFrame, slugify } from '../model/factory';
-import type { CanvasElement, Frame, Page, Project, ShapeKind, Viewport } from '../model/schema';
+import { boundsOf } from '../model/guides';
+import { VIEWPORT_WIDTH, type CanvasElement, type Frame, type Page, type Project, type ShapeKind, type Viewport } from '../model/schema';
 
-export type Tool = 'select' | ShapeKind;
+// A circle is a rectangle with fully rounded corners, so it keeps every rectangle feature.
+export type DrawTool = ShapeKind | 'circle';
+export type Tool = 'select' | DrawTool;
 
 const HISTORY_LIMIT = 100;
 const COALESCE_WINDOW_MS = 1200;
 const DUPLICATE_OFFSET = 24;
+export const CIRCLE_RADIUS = 1000;
 
 interface History {
   past: Project[];
@@ -23,6 +28,7 @@ interface EditorState {
   tool: Tool;
   selectedIds: string[];
   dismissedSuggestions: string[];
+  clipboard: { pageId: string; elements: CanvasElement[] } | null;
   history: History;
 
   loadProject: (project: Project) => void;
@@ -37,18 +43,28 @@ interface EditorState {
   setTool: (tool: Tool) => void;
   setActivePage: (pageId: string) => void;
   select: (ids: string[], additive?: boolean) => void;
+  // Picks one member of a group without the rest of it.
+  selectOnly: (id: string) => void;
   dismissSuggestion: (elementId: string) => void;
 
-  addElement: (shape: ShapeKind, frame: Frame) => void;
+  addElement: (tool: DrawTool, frame: Frame) => void;
   updateElement: (id: string, recipe: (element: CanvasElement) => void, coalesceKey?: string) => void;
   moveElements: (ids: string[], dx: number, dy: number) => void;
-  setFrame: (id: string, frame: Frame) => void;
+  setFrame: (id: string, frame: Frame, coalesceKey?: string) => void;
+  // The page never gets shorter than what is on it.
+  setPageHeight: (height: number) => void;
   setVisibility: (id: string, viewport: Viewport, visible: boolean) => void;
   deleteSelected: () => void;
   duplicateSelected: () => void;
+  copySelected: () => void;
+  cutSelected: () => void;
+  paste: () => void;
+  alignSelected: (alignment: Alignment) => void;
+  distributeSelected: (axis: Axis) => void;
   groupSelected: () => void;
   ungroupSelected: () => void;
   reorder: (id: string, direction: 'forward' | 'backward') => void;
+  stackSelected: (place: 'front' | 'back') => void;
 
   // Rebuilds the mobile layout from desktop and keeps it following desktop edits.
   matchDesktop: () => void;
@@ -80,12 +96,69 @@ function expandGroups(page: Page, ids: string[]): string[] {
   return [...expanded];
 }
 
+// Groups move as one block; everything else is a block of its own.
+function selectedBlocks(page: Page, ids: string[], viewport: Viewport): Frame[][] {
+  const blocks = new Map<string, Frame[]>();
+  for (const element of page.elements) {
+    const frame = element.frames[viewport];
+    if (!frame || !ids.includes(element.id)) continue;
+    const key = element.groupId ?? element.id;
+    blocks.set(key, [...(blocks.get(key) ?? []), frame]);
+  }
+  return [...blocks.values()];
+}
+
+function insertCopies(page: Page, originals: readonly CanvasElement[], offset: number): string[] {
+  const groups = new Map<string, string>();
+  return originals.map((original) => {
+    const copy = structuredClone(original);
+    copy.id = createId();
+    if (copy.groupId) {
+      const groupId = groups.get(copy.groupId) ?? createId();
+      groups.set(copy.groupId, groupId);
+      copy.groupId = groupId;
+    }
+    for (const frame of [copy.frames.desktop, copy.frames.mobile]) {
+      if (!frame) continue;
+      frame.x += offset;
+      frame.y += offset;
+    }
+    page.elements.push(copy);
+    return copy.id;
+  });
+}
+
+const stillThere = (project: Project, pageId: string, ids: string[]) => {
+  const kept = new Set(findPage(project, pageId).elements.map((element) => element.id));
+  return ids.filter((id) => kept.has(id));
+};
+
 const emptyHistory = (): History => ({ past: [], future: [], lastKey: null, lastAt: 0 });
 
 export const useEditor = create<EditorState>((set, get) => {
   const initial = createProject('Untitled project');
 
   const activePage = (draft: Project) => findPage(draft, get().activePageId);
+
+  const moveBlocks = (arrange: (boxes: Frame[], site: Frame) => Frame[]) => {
+    const { viewport, selectedIds } = get();
+    get().mutate((draft) => {
+      const page = activePage(draft);
+      const blocks = selectedBlocks(page, selectedIds, viewport);
+      if (blocks.length === 0) return;
+      if (viewport === 'mobile') page.mobileLayout = 'custom';
+      const boxes = blocks.map(boundsOf);
+      const placed = arrange(boxes, { x: 0, y: 0, width: VIEWPORT_WIDTH[viewport], height: page.canvasHeight[viewport] });
+      for (const [index, block] of blocks.entries()) {
+        const [from, to] = [boxes[index], placed[index]];
+        if (!from || !to) continue;
+        for (const frame of block) {
+          frame.x += to.x - from.x;
+          frame.y += to.y - from.y;
+        }
+      }
+    });
+  };
 
   return {
     project: initial,
@@ -94,6 +167,7 @@ export const useEditor = create<EditorState>((set, get) => {
     tool: 'select',
     selectedIds: [],
     dismissedSuggestions: [],
+    clipboard: null,
     history: emptyHistory(),
 
     loadProject: (source) => {
@@ -125,25 +199,25 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     undo: () => {
-      const { project, history, activePageId } = get();
+      const { project, history, activePageId, selectedIds } = get();
       const previous = history.past.at(-1);
       if (!previous) return;
       set({
         project: previous,
         activePageId: findPage(previous, activePageId).id,
-        selectedIds: [],
+        selectedIds: stillThere(previous, activePageId, selectedIds),
         history: { past: history.past.slice(0, -1), future: [project, ...history.future], lastKey: null, lastAt: 0 },
       });
     },
 
     redo: () => {
-      const { project, history, activePageId } = get();
+      const { project, history, activePageId, selectedIds } = get();
       const next = history.future[0];
       if (!next) return;
       set({
         project: next,
         activePageId: findPage(next, activePageId).id,
-        selectedIds: [],
+        selectedIds: stillThere(next, activePageId, selectedIds),
         history: { past: [...history.past, project], future: history.future.slice(1), lastKey: null, lastAt: 0 },
       });
     },
@@ -158,11 +232,14 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ selectedIds: expandGroups(page, base) });
     },
 
+    selectOnly: (id) => set({ selectedIds: [id] }),
+
     dismissSuggestion: (elementId) => set({ dismissedSuggestions: [...get().dismissedSuggestions, elementId] }),
 
-    addElement: (shape, frame) => {
+    addElement: (tool, frame) => {
       const { viewport, project } = get();
-      const element = createElement(shape, frame, viewport, project.tokens);
+      const element = createElement(tool === 'circle' ? 'rect' : tool, frame, viewport, project.tokens);
+      if (tool === 'circle') element.style.radius = CIRCLE_RADIUS;
       get().mutate((draft) => {
         const page = activePage(draft);
         if (viewport === 'mobile') page.mobileLayout = 'custom';
@@ -191,7 +268,7 @@ export const useEditor = create<EditorState>((set, get) => {
       });
     },
 
-    setFrame: (id, frame) => {
+    setFrame: (id, frame, coalesceKey) => {
       const { viewport } = get();
       get().mutate((draft) => {
         const page = activePage(draft);
@@ -199,7 +276,16 @@ export const useEditor = create<EditorState>((set, get) => {
         if (!element) return;
         if (viewport === 'mobile') page.mobileLayout = 'custom';
         element.frames[viewport] = frame;
-      });
+      }, coalesceKey);
+    },
+
+    setPageHeight: (height) => {
+      const { viewport } = get();
+      get().mutate((draft) => {
+        const page = activePage(draft);
+        if (viewport === 'mobile') page.mobileLayout = 'custom';
+        page.canvasHeight[viewport] = height;
+      }, 'pageHeight');
     },
 
     setVisibility: (id, viewport, visible) =>
@@ -227,29 +313,45 @@ export const useEditor = create<EditorState>((set, get) => {
     duplicateSelected: () => {
       const { selectedIds } = get();
       if (selectedIds.length === 0) return;
-      const copies: string[] = [];
+      let copies: string[] = [];
       get().mutate((draft) => {
         const page = activePage(draft);
-        const groupMap = new Map<string, string>();
-        for (const original of page.elements.filter((el) => selectedIds.includes(el.id))) {
-          const copy = structuredClone(original);
-          copy.id = createId();
-          if (copy.groupId) {
-            if (!groupMap.has(copy.groupId)) groupMap.set(copy.groupId, createId());
-            copy.groupId = groupMap.get(copy.groupId) ?? null;
-          }
-          for (const frame of [copy.frames.desktop, copy.frames.mobile]) {
-            if (frame) {
-              frame.x += DUPLICATE_OFFSET;
-              frame.y += DUPLICATE_OFFSET;
-            }
-          }
-          page.elements.push(copy);
-          copies.push(copy.id);
+        copies = insertCopies(page, page.elements.filter((el) => selectedIds.includes(el.id)), DUPLICATE_OFFSET);
+      });
+      set({ selectedIds: copies });
+    },
+
+    copySelected: () => {
+      const { project, activePageId, selectedIds } = get();
+      const page = findPage(project, activePageId);
+      const elements = page.elements.filter((element) => selectedIds.includes(element.id));
+      if (elements.length > 0) set({ clipboard: { pageId: page.id, elements: structuredClone(elements) } });
+    },
+
+    cutSelected: () => {
+      get().copySelected();
+      get().deleteSelected();
+    },
+
+    paste: () => {
+      const { clipboard, project, activePageId } = get();
+      if (!clipboard) return;
+      const taken = new Set(findPage(project, activePageId).elements.map((element) => element.id));
+      const overlaps = clipboard.pageId === activePageId && clipboard.elements.some((element) => taken.has(element.id));
+      let copies: string[] = [];
+      get().mutate((draft) => {
+        const page = activePage(draft);
+        copies = insertCopies(page, clipboard.elements, overlaps ? DUPLICATE_OFFSET : 0);
+        const pages = new Set(draft.pages.map((candidate) => candidate.id));
+        for (const { id, behavior } of page.elements) {
+          if (copies.includes(id) && behavior.click.targetPageId && !pages.has(behavior.click.targetPageId)) behavior.click.targetPageId = null;
         }
       });
       set({ selectedIds: copies });
     },
+
+    alignSelected: (alignment) => moveBlocks((boxes, site) => alignFrames(boxes, alignment, site)),
+    distributeSelected: (axis) => moveBlocks((boxes) => distributeFrames(boxes, axis)),
 
     groupSelected: () => {
       const { selectedIds } = get();
@@ -276,6 +378,17 @@ export const useEditor = create<EditorState>((set, get) => {
         const [moved] = elements.splice(index, 1);
         if (moved) elements.splice(target, 0, moved);
       }),
+
+    stackSelected: (place) => {
+      const { selectedIds } = get();
+      if (selectedIds.length === 0) return;
+      get().mutate((draft) => {
+        const page = activePage(draft);
+        const picked = page.elements.filter((element) => selectedIds.includes(element.id));
+        const others = page.elements.filter((element) => !selectedIds.includes(element.id));
+        page.elements = place === 'front' ? [...others, ...picked] : [...picked, ...others];
+      });
+    },
 
     matchDesktop: () =>
       get().mutate((draft) => {

@@ -57,7 +57,7 @@ export function LayersPanel() {
   const activePageId = useEditor((state) => state.activePageId);
   const viewport = useEditor((state) => state.viewport);
   const selectedIds = useEditor((state) => state.selectedIds);
-  const { select, reorder } = useEditor.getState();
+  const { select, selectOnly, reorder } = useEditor.getState();
   const page = findPage(project, activePageId);
   // Topmost layer first, as in every design tool.
   const layers = [...page.elements].reverse();
@@ -76,7 +76,7 @@ export function LayersPanel() {
               <li key={element.id} className="group flex items-center">
                 <button
                   type="button"
-                  onClick={(event) => select([element.id], event.shiftKey)}
+                  onClick={(event) => (event.shiftKey ? select([element.id], true) : selectOnly(element.id))}
                   className={`flex min-w-0 flex-1 items-center gap-2 rounded-[10px] px-2 py-1.5 text-start text-sm transition-colors ${
                     selected ? 'lit' : 'text-ink-300 hover:bg-ink-850 hover:text-ink-100'
                   } ${hidden ? 'opacity-50' : ''}`}

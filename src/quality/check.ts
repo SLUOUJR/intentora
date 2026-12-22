@@ -79,6 +79,23 @@ function label(element: CanvasElement): string {
   return element.name.trim() || element.text.trim().slice(0, 40);
 }
 
+// What sits behind the letters: the element itself, or the last shape drawn under it.
+function backgroundsOf(element: CanvasElement, page: Page, project: Project): string[] {
+  const frame = element.frames.desktop ?? element.frames.mobile;
+  const viewport = element.frames.desktop ? 'desktop' : 'mobile';
+  const isOpaque = ({ shape, style }: CanvasElement) => shape === 'rect' && style.fill !== null && style.opacity >= 50;
+  const covers = (other: CanvasElement) => {
+    const box = other.frames[viewport];
+    if (!box || !frame) return false;
+    const [x, y] = [frame.x + frame.width / 2, frame.y + frame.height / 2];
+    return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
+  };
+  const under = page.elements.slice(0, page.elements.indexOf(element)).filter((other) => isOpaque(other) && covers(other));
+  const surface = isOpaque(element) ? element : under.at(-1);
+  const { fill, gradient } = surface?.style ?? { fill: null, gradient: null };
+  return [fill ?? project.tokens.colors.background, ...(gradient ? [gradient.to] : [])];
+}
+
 function checkElement(element: CanvasElement, page: Page, project: Project): Omit<Finding, 'severity'>[] {
   const findings: Omit<Finding, 'severity'>[] = [];
   const add = (code: FindingCode, params: Record<string, string | number> = {}, viewport: Viewport | null = null) =>
@@ -97,8 +114,7 @@ function checkElement(element: CanvasElement, page: Page, project: Project): Omi
   if (appear.trigger === 'onEvent' && !appear.event.trim()) add('eventNoDescription');
 
   if (element.text.trim() && element.shape !== 'image' && element.shape !== 'line') {
-    const background = element.shape === 'rect' && element.style.fill ? element.style.fill : project.tokens.colors.background;
-    const ratio = contrastRatio(element.style.textColor, background);
+    const ratio = Math.min(...backgroundsOf(element, page, project).map((background) => contrastRatio(element.style.textColor, background)));
     const required = element.style.fontSize >= 24 ? 3 : 4.5;
     if (ratio < required) add('lowContrast', { ratio: ratio.toFixed(1), required });
   }
@@ -107,7 +123,8 @@ function checkElement(element: CanvasElement, page: Page, project: Project): Omi
     const frame = element.frames[viewport];
     if (!frame) continue;
     if (frame.x < 0 || frame.x + frame.width > VIEWPORT_WIDTH[viewport] + 1) add('offCanvas', {}, viewport);
-    if (viewport === 'mobile' && isInteractive(element) && (frame.height < MIN_TAP_TARGET || frame.width < MIN_TAP_TARGET)) {
+    // A text link is as tall as its words; the build widens its tap area instead.
+    if (viewport === 'mobile' && isInteractive(element) && element.shape !== 'text' && (frame.height < MIN_TAP_TARGET || frame.width < MIN_TAP_TARGET)) {
       add('smallTapTarget', { size: `${frame.width}×${frame.height}` }, viewport);
     }
   }

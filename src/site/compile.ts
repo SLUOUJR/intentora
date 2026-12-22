@@ -1,5 +1,7 @@
-import { VIEWPORT_WIDTH, VIEWPORTS, fontSizeFor, type Animation, type CanvasElement, type Frame, type Page, type Project, type Viewport } from '../model/schema';
+import { fontWeightOf, shadowOf, textAlignOf, withOpacity } from '../model/appearance';
+import { HEADING_SIZE, VIEWPORT_WIDTH, VIEWPORTS, fontSizeFor, type Animation, type CanvasElement, type Frame, type Page, type Project, type Viewport } from '../model/schema';
 import { buildLayoutTree, type LayoutNode } from '../prompt/layout';
+import { isSafeFont, siteFontsUrl } from './fonts';
 import { PREVIEW_BRIDGE, SITE_RUNTIME } from './runtime';
 import { SITE_STYLES } from './styles';
 import { findByIntent, menuLabels, menuPage, sameName } from './targets';
@@ -29,10 +31,7 @@ interface SiteAction {
   attributes: string[];
 }
 
-const HEADING_SIZE = 28;
 const STICKY = /sticky|fixed|ثابت|لاصق/i;
-const SAFE_FONT = /^[\p{L}\p{N} _-]{1,60}$/u;
-const SYSTEM_FONTS = new Set(['system-ui', 'sans-serif', 'serif', 'monospace', 'arial', 'helvetica', 'georgia', 'times new roman', 'segoe ui', 'tahoma', 'courier new', 'verdana']);
 
 const CURVES: Record<CanvasElement['behavior']['animation']['easing'], string> = {
   ease: 'ease',
@@ -189,15 +188,13 @@ class SiteCompiler {
 
   private fontStack(font: string): string {
     const fallback = `${this.rtl ? '"Noto Sans Arabic","Segoe UI",Tahoma,' : ''}system-ui,sans-serif`;
-    return SAFE_FONT.test(font) ? `"${font}",${fallback}` : fallback;
+    return isSafeFont(font) ? `"${font}",${fallback}` : fallback;
   }
 
   private fontLink(): string {
     const { heading, body } = this.project.tokens.fonts;
-    const families = [...new Set([heading, body])].filter((font) => SAFE_FONT.test(font) && !SYSTEM_FONTS.has(font.trim().toLowerCase()));
-    if (families.length === 0) return '';
-    const query = families.map((font) => `family=${encodeURIComponent(font.trim()).replace(/%20/g, '+')}:wght@400;600;700`).join('&amp;');
-    return `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${query}&amp;display=swap">`;
+    const url = siteFontsUrl([heading, body]);
+    return url ? `<link rel="stylesheet" href="${url.replace(/&/g, '&amp;')}">` : '';
   }
 
   private pageHtml(page: Page): string {
@@ -212,12 +209,13 @@ class SiteCompiler {
     const sticky = roots.find(isStickyNav);
     const isModal = ({ element }: SiteNode) => element.component === 'modal';
     const stickyHtml = sticky ? this.elementHtml(sticky, PAGE_ORIGIN, false, true) : '';
-    const content = roots.filter((node) => node !== sticky && !isModal(node)).map((node) => this.elementHtml(node, PAGE_ORIGIN, false)).join('\n');
+    const inPage = roots.filter((node) => !isModal(node));
+    const content = inPage.filter((node) => node !== sticky).map((node) => this.elementHtml(node, PAGE_ORIGIN, false)).join('\n');
     for (const node of roots.filter(isModal)) this.dialogs.push(this.modalHtml(node));
     if (page.elements.some((element) => element.behavior.click.action === 'submit')) this.note('formsDemo', null);
 
     const id = `p${this.project.pages.indexOf(page) + 1}`;
-    for (const viewport of VIEWPORTS) this.css[viewport].push(`#${id} .stage{height:${units(this.contentHeight(page, viewport))}}`);
+    for (const viewport of VIEWPORTS) this.css[viewport].push(`#${id} .stage{height:${units(this.contentHeight(page, inPage, viewport))}}`);
     const title = page.path === '/' ? this.project.name : `${page.name} · ${this.project.name}`;
     const first = page === this.project.pages[0];
     return [
@@ -231,12 +229,14 @@ class SiteCompiler {
       .join('\n');
   }
 
-  private contentHeight(page: Page, viewport: Viewport): number {
-    const bottoms = page.elements.flatMap((element) => {
-      const frame = element.frames[viewport];
-      return frame && element.component !== 'modal' ? [frame.y + frame.height] : [];
-    });
-    return bottoms.length ? Math.max(...bottoms) : page.canvasHeight[viewport];
+  private contentHeight(page: Page, nodes: SiteNode[], viewport: Viewport): number {
+    const bottoms = (list: SiteNode[]): number[] =>
+      list.flatMap(({ element, children }) => {
+        const frame = element.frames[viewport];
+        return [...(frame ? [frame.y + frame.height] : []), ...bottoms(children)];
+      });
+    const all = bottoms(nodes);
+    return all.length ? Math.max(...all) : page.canvasHeight[viewport];
   }
 
   private place(element: CanvasElement, parent: Origins, sticky: boolean): Origins {
@@ -271,12 +271,24 @@ class SiteCompiler {
 
   private look(element: CanvasElement): void {
     const { style, shape, behavior, component } = element;
-    const rules = [`color:${style.textColor}`, `z-index:${this.page.elements.indexOf(element) + 1}`];
+    const visible = (hex: string) => withOpacity(hex, style.opacity);
+    const align = textAlignOf(element, this.project.siteDirection);
+    const rules = [
+      `color:${shape === 'text' ? visible(style.textColor) : style.textColor}`,
+      `z-index:${this.page.elements.indexOf(element) + 1}`,
+      `font-weight:${fontWeightOf(style)}`,
+      `line-height:${style.lineHeight}`,
+      `text-align:${align}`,
+    ];
     if (shape === 'rect') rules.push(`border-radius:${style.radius}px`);
     if (shape === 'image') rules.push(`border-radius:${style.radius}px`);
-    if (shape === 'rect' && style.fill) rules.push(`background-color:${style.fill}`);
-    if (shape === 'rect' && style.stroke) rules.push(component === 'input' ? `--line:${style.stroke}` : `border:1px solid ${style.stroke}`);
-    if (shape === 'line') rules.push(`background-color:${style.stroke ?? this.project.tokens.colors.muted}`);
+    if (shape === 'rect' && style.fill) rules.push(`background-color:${visible(style.fill)}`);
+    if (shape === 'rect' && style.fill && style.gradient) rules.push(`background:linear-gradient(${style.gradient.angle}deg,${visible(style.fill)},${visible(style.gradient.to)})`);
+    if (shape === 'rect' && style.stroke) rules.push(component === 'input' ? `--line:${visible(style.stroke)}` : `border:1px solid ${visible(style.stroke)}`);
+    if (shape === 'line') rules.push(`background-color:${visible(style.stroke ?? this.project.tokens.colors.muted)}`);
+    if (shape === 'image' && style.opacity < 100) rules.push(`--picture:${style.opacity / 100}`);
+    const shadow = shape === 'rect' || shape === 'image' ? shadowOf(style) : null;
+    if (shadow) rules.push(`box-shadow:0 ${units(shadow.y)} ${units(shadow.blur)} ${shadow.color}`);
     const motion = motionName(behavior.animation.type, this.rtl);
     if (motion) rules.push(`--motion:${motion}`, `--time:${behavior.animation.durationMs}ms`, `--curve:${CURVES[behavior.animation.easing]}`);
     this.css.desktop.push(`#${this.idOf(element)}{${rules.join(';')}}`);

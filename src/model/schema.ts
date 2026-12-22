@@ -43,6 +43,12 @@ export const ANIMATIONS = ['none', 'fade', 'slideUp', 'slideDown', 'slideFromSta
 export const EASINGS = ['ease', 'easeIn', 'easeOut', 'easeInOut', 'linear', 'spring'] as const;
 export const HOVER_EFFECTS = ['none', 'lift', 'glow', 'darken', 'lighten', 'underline', 'scale', 'showTooltip'] as const;
 export const CLICK_ACTIONS = ['none', 'navigate', 'openModal', 'toggle', 'submit', 'scrollTo', 'externalLink'] as const;
+export const SHADOWS = ['none', 'soft', 'strong', 'glow'] as const;
+export const TEXT_ALIGNS = ['auto', 'start', 'center', 'end'] as const;
+export const FONT_WEIGHTS = [400, 500, 600, 700, 800] as const;
+export const DEFAULT_LINE_HEIGHT = 1.25;
+// From this size up, text uses the heading font.
+export const HEADING_SIZE = 28;
 export const CLICK_EFFECTS = ['none', 'ripple', 'press', 'pulse'] as const;
 
 export const frameSchema = z.object({
@@ -90,6 +96,17 @@ export const elementStyleSchema = z.object({
   // Defaulted so files saved before this field existed still load.
   mobileFontSize: z.number().int().min(6).max(400).nullable().default(null),
   radius: z.number().int().min(0).max(1000),
+  // The fields below arrived later, so each defaults to how older files looked.
+  // Runs from `fill` to `to` at a CSS angle; it has no effect without a fill.
+  gradient: z.object({ to: hexColor, angle: z.number().int().min(0).max(360) }).nullable().default(null),
+  // Applies to the shape or picture, and to the letters of a text element. Text
+  // written inside a shape stays solid so it remains readable.
+  opacity: z.number().int().min(0).max(100).default(100),
+  shadow: z.enum(SHADOWS).default('none'),
+  // null follows the size: headings are semibold and body text is regular.
+  fontWeight: z.union(FONT_WEIGHTS.map((weight) => z.literal(weight))).nullable().default(null),
+  textAlign: z.enum(TEXT_ALIGNS).default('auto'),
+  lineHeight: z.number().min(0.8).max(3).default(DEFAULT_LINE_HEIGHT),
 });
 
 export const elementSchema = z.object({
@@ -178,4 +195,7 @@ export type AppearTrigger = (typeof APPEAR_TRIGGERS)[number];
 export type Animation = (typeof ANIMATIONS)[number];
 export type HoverEffect = (typeof HOVER_EFFECTS)[number];
 export type ClickAction = (typeof CLICK_ACTIONS)[number];
+export type Shadow = (typeof SHADOWS)[number];
+export type TextAlign = (typeof TEXT_ALIGNS)[number];
+export type FontWeight = (typeof FONT_WEIGHTS)[number];
 export type ClickEffect = (typeof CLICK_EFFECTS)[number];

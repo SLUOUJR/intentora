@@ -15,7 +15,9 @@ import { createVersion, deleteVersion, getVersion, listVersions } from './versio
 export const APP_POLICY = [
   "default-src 'self'",
   "img-src 'self' data: blob:",
-  "style-src 'self' 'unsafe-inline'",
+  // Site fonts, so the canvas wraps text like the finished site.
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
   "script-src 'self'",
   // AI requests go straight from the browser to the provider the user picked.
   "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",

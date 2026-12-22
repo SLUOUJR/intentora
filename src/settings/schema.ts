@@ -31,6 +31,7 @@ export const settingsSchema = z.object({
   canvas: section({
     grid: z.enum(GRID_STYLES).catch('dots'),
     snap: z.boolean().catch(false),
+    guides: z.boolean().catch(true),
     gridSize: z.number().int().min(2).max(64).catch(8),
     nudge: z.number().int().min(1).max(100).catch(1),
     nudgeLarge: z.number().int().min(1).max(500).catch(10),
