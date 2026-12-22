@@ -171,11 +171,12 @@
       linear-gradient(#000 0 0) content-box exclude,
       linear-gradient(#000 0 0);
   }
-  /* For glass that floats over the site, which can be any color: dimmed so text stays readable. */
+  /* For glass that floats over the site, which can be any color. The tint alone keeps icons
+     readable, because some browsers skip the blur on thin elements at high pixel density. */
   .glass-strong {
     background:
       linear-gradient(165deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.02) 30%),
-      rgb(var(--glass-tint) / max(var(--glass-opacity), 0.72));
+      rgb(var(--glass-tint) / max(var(--glass-opacity), 0.88));
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.7) brightness(0.45);
     backdrop-filter: blur(var(--glass-blur)) saturate(1.7) brightness(0.45);
   }
