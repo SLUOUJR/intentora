@@ -1,11 +1,33 @@
 import type { Viewport } from '../../model/schema';
+import type { Settings } from '../../settings/schema';
+import { useSettings } from '../../settings/store';
 
-// Konva draws outside the DOM, so it cannot read the CSS variables in index.css.
-export const HOLO_STOPS = [0, '#7df3dc', 0.3, '#86d3ff', 0.58, '#b9a8ff', 0.8, '#ffa6d8', 1, '#ffe2a0'];
-export const GUIDE = '#86d3ff';
-export const SHELL = '#1a234d';
-export const SHELL_INSET = '#0f1738';
-export const SHELL_TEXT = '#bcc6df';
+interface CanvasTheme {
+  holo: string[];
+  guide: string;
+  shell: string;
+  shellInset: string;
+  shellText: string;
+}
+
+// Konva draws outside the DOM, so it cannot read the CSS variables in index.css
+// and appearance.css. These mirror them.
+const THEMES: Record<Settings['appearance']['theme'], CanvasTheme> = {
+  spectrum: { holo: ['#7df3dc', '#86d3ff', '#b9a8ff', '#ffa6d8', '#ffe2a0'], guide: '#86d3ff', shell: '#1a234d', shellInset: '#0f1738', shellText: '#bcc6df' },
+  aurora: { holo: ['#8ff7c4', '#6fe7dc', '#8cc8ff', '#b8f28e', '#e9f7a3'], guide: '#6fe7dc', shell: '#0f3c40', shellInset: '#08262a', shellText: '#bcdcd8' },
+  ember: { holo: ['#ffd9a0', '#ffb38a', '#ff9fc0', '#ff8f9f', '#ffe08a'], guide: '#ffb38a', shell: '#45203a', shellInset: '#2a1122', shellText: '#e3c8d4' },
+  graphite: { holo: ['#dfe7ee', '#c3d0dd', '#cfcbe0', '#e3d6de', '#efe9dc'], guide: '#c3d0dd', shell: '#272c36', shellInset: '#15181e', shellText: '#c8ced8' },
+};
+
+const HOLO_POSITIONS = [0, 0.3, 0.58, 0.8, 1];
+
+export function useCanvasTheme() {
+  const theme = useSettings((state) => state.settings.appearance.theme);
+  const accent = useSettings((state) => state.settings.appearance.accent);
+  const colors = THEMES[theme];
+  return { ...colors, guide: accent ?? colors.guide, holoStops: colors.holo.flatMap((color, index) => [HOLO_POSITIONS[index] ?? 1, color]) };
+}
+
 export const PLACEHOLDER_STROKE = '#8390b3';
 export const UI_FONT = "'Readex Pro Variable', 'Noto Sans Arabic', system-ui, sans-serif";
 

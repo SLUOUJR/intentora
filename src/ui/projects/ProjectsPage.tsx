@@ -3,10 +3,11 @@ import { useAuth } from '../../api/auth';
 import { ApiError } from '../../api/http';
 import { createRemoteProject, deleteRemoteProject, fetchProject, listProjects, type ProjectSummary } from '../../api/projects';
 import { formatRelativeTime, useLocaleStore, useT } from '../../i18n';
-import { createProject } from '../../model/factory';
 import { createSampleProject } from '../../model/sample';
 import type { Project } from '../../model/schema';
 import { downloadText, parseProjectFile, projectFileName, serializeProject } from '../../persistence/projectFile';
+import { createProjectFrom } from '../../settings/newProject';
+import { useSettings } from '../../settings/store';
 import { navigate } from '../../router';
 import { Button } from '../controls';
 import { icons } from '../icons';
@@ -241,7 +242,7 @@ export function ProjectsPage() {
                 {icons.upload}
                 {t('topbar.import')}
               </Button>
-              <Button variant="primary" onClick={() => void create(createProject(t('projects.untitled')))} disabled={creating} testId="new-project">
+              <Button variant="primary" onClick={() => void create(createProjectFrom(useSettings.getState().settings, t('projects.untitled')))} disabled={creating} testId="new-project">
                 {icons.plus}
                 {t('projects.new')}
               </Button>
@@ -282,7 +283,7 @@ export function ProjectsPage() {
 
           {load.status === 'ready' && load.projects.length === 0 && (
             <div className="mt-8 grid gap-4 sm:grid-cols-2" data-testid="projects-empty">
-              <button type="button" disabled={creating} onClick={() => void create(createProject(t('projects.untitled')))} className="flex flex-col items-start gap-3 rounded-[20px] border border-dashed border-ink-600 p-6 text-start transition-colors hover:border-ink-400 hover:bg-ink-850">
+              <button type="button" disabled={creating} onClick={() => void create(createProjectFrom(useSettings.getState().settings, t('projects.untitled')))} className="flex flex-col items-start gap-3 rounded-[20px] border border-dashed border-ink-600 p-6 text-start transition-colors hover:border-ink-400 hover:bg-ink-850">
                 <span className="grid size-10 place-items-center rounded-xl border border-ink-700 bg-ink-850 text-ink-200">{icons.plus}</span>
                 <span className="text-base font-semibold">{t('projects.newBlank')}</span>
                 <span className="text-sm text-ink-400">{t('projects.newBlankBody')}</span>

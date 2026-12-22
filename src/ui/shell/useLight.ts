@@ -1,12 +1,15 @@
 import { useEffect } from 'react';
+import { prefersReducedMotion } from '../../settings/motion';
+import { useSettings } from '../../settings/store';
 
 const STEP = 0.01;
 
 // Moves the reflections on foil and glass rims with the pointer. Paused while a
 // button is held so dragging on the canvas never competes with a style update.
 export function useLight(): void {
+  const motion = useSettings((state) => state.settings.appearance.motion);
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (prefersReducedMotion()) return;
     let frame = 0;
     let lastX = 0;
     let lastY = 0;
@@ -28,5 +31,5 @@ export function useLight(): void {
       cancelAnimationFrame(frame);
       window.removeEventListener('pointermove', onMove);
     };
-  }, []);
+  }, [motion]);
 }

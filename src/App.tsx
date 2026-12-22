@@ -7,11 +7,16 @@ import { AiSettingsDialog } from './ui/AiSettingsDialog';
 import { AuthPage, OfflinePage } from './ui/auth/AuthPage';
 import { PasswordDialog } from './ui/auth/PasswordDialog';
 import { BuildDialog } from './ui/BuildDialog';
+import { CommandPalette } from './ui/commands/CommandPalette';
 import { CheckDialog } from './ui/CheckDialog';
 import { EditorPage } from './ui/editor/EditorPage';
 import { WhatsNewDialog } from './ui/onboarding/WhatsNewDialog';
 import { ProjectsPage } from './ui/projects/ProjectsPage';
 import { PromptDialog } from './ui/PromptDialog';
+import { useSettings } from './settings/store';
+import { SettingsDialog } from './ui/settings/SettingsDialog';
+import { useAppearance } from './ui/settings/useAppearance';
+import { StudioDialog } from './ui/studio/StudioDialog';
 import { useLight } from './ui/shell/useLight';
 
 function NotFound() {
@@ -27,11 +32,17 @@ export function App() {
   const closeDialog = useUi((state) => state.close);
   const route = useRoute();
   useDocumentLocale();
+  useAppearance();
   useLight();
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Offline is fine: the copy cached in this browser stays in use.
+  useEffect(() => {
+    if (auth.status === 'signedIn') useSettings.getState().load().catch(() => undefined);
+  }, [auth.status]);
 
   // Signing out or an expired session drops any open editor dialog.
   useEffect(() => {
@@ -53,6 +64,9 @@ export function App() {
       {dialog === 'ai' && <AiSettingsDialog onClose={closeDialog} />}
       {dialog === 'build' && <BuildDialog onClose={closeDialog} />}
       {dialog === 'whatsNew' && <WhatsNewDialog onClose={closeDialog} />}
+      {dialog === 'studio' && <StudioDialog onClose={closeDialog} />}
+      {dialog === 'settings' && <SettingsDialog onClose={closeDialog} />}
+      {dialog === 'commands' && <CommandPalette onClose={closeDialog} />}
       {dialog === 'password' && <PasswordDialog onClose={closeDialog} />}
     </>
   );

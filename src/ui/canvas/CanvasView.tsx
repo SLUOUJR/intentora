@@ -4,7 +4,11 @@ import { Group, Layer, Rect, Stage, Transformer } from 'react-konva';
 import { LOCALES, useLocaleStore, useT } from '../../i18n';
 import { limitMove } from '../../model/bounds';
 import { fontSizeFor, SCREEN_HEIGHT, VIEWPORT_WIDTH, type CanvasElement, type Frame, type ShapeKind } from '../../model/schema';
+import { snapFrame, snapLine, snapMove } from '../../model/snap';
 import { hasBehavior } from '../../prompt/describe';
+import { prefersReducedMotion } from '../../settings/motion';
+import type { Settings } from '../../settings/schema';
+import { useSettings } from '../../settings/store';
 import { findPage, useEditor } from '../../store/projectStore';
 import { IconButton } from '../controls';
 import { icons } from '../icons';
@@ -12,14 +16,10 @@ import { useUi } from '../../store/uiStore';
 import { useCompactLayout } from '../useCompactLayout';
 import { DeviceShell, FirstScreenGuide } from './DeviceShell';
 import { ElementNode, type PreviewState } from './ElementNode';
-import { GUIDE, SHELL_INSET, SHELL_SIZE } from './theme';
+import { SHELL_SIZE, useCanvasTheme } from './theme';
 import { lerp, lerpFrame, useViewportMorph } from './useViewportMorph';
 
 const TOAST_MS = 2200;
-
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 const ARTBOARD_MARGIN = 48;
 // Room for the floating controls: the toolbar sits above the site on desktop and
@@ -32,6 +32,12 @@ const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
 const DRAG_THRESHOLD = 4;
 const TAP_SLOP = 8;
+
+const BACKGROUND: Record<Settings['canvas']['grid'], string> = {
+  dots: '[background-image:radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] [background-size:20px_20px]',
+  lines: '[background-image:linear-gradient(rgb(255_255_255/0.05)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/0.05)_1px,transparent_1px)] [background-size:32px_32px]',
+  none: '',
+};
 
 const DEFAULT_SIZE: Record<ShapeKind, { width: number; height: number }> = {
   rect: { width: 240, height: 120 },
@@ -86,6 +92,7 @@ function intersects(a: Frame, b: Frame): boolean {
 }
 
 export function CanvasView() {
+  const theme = useCanvasTheme();
   const t = useT();
   const locale = useLocaleStore((state) => state.locale);
   const project = useEditor((state) => state.project);
@@ -96,6 +103,8 @@ export function CanvasView() {
   const previewRun = useUi((state) => state.previewRun);
   const tool = previewing ? 'select' : editorTool;
   const selectedIds = useEditor((state) => state.selectedIds);
+  const canvasSettings = useSettings((state) => state.settings.canvas);
+  const grid = canvasSettings.snap ? canvasSettings.gridSize : null;
   const { select, addElement, moveElements, setFrame } = useEditor.getState();
   const page = findPage(project, activePageId);
   const compact = useCompactLayout();
@@ -220,6 +229,12 @@ export function CanvasView() {
     };
   };
 
+  const drawnFrame = (shape: ShapeKind, start: Point, end: Point): Frame => {
+    const frame = frameForShape(shape, start, end);
+    if (!grid) return frame;
+    return shape === 'line' ? snapLine(frame, grid) : snapFrame(frame, grid);
+  };
+
   // Two fingers always zoom and pan; one finger on the empty canvas pans, since
   // a touch marquee would fight with scrolling.
   const startPinch = (event: TouchEvent): boolean => {
@@ -311,7 +326,7 @@ export function CanvasView() {
     if (!draft) return;
     setDraft(null);
     if (draft.mode === 'draw' && tool !== 'select') {
-      addElement(tool, frameForShape(tool, draft.start, draft.end));
+      addElement(tool, drawnFrame(tool, draft.start, draft.end));
       return;
     }
     const area = normalize(draft.start, draft.end);
@@ -361,7 +376,8 @@ export function CanvasView() {
     const origins = dragOriginRef.current;
     const origin = origins?.get(id);
     if (!origins || !origin) return;
-    const move = limitMove([...origins.values()], x - origin.x, y - origin.y, viewport);
+    const wanted = grid ? snapMove(origin, x - origin.x, y - origin.y, grid) : { dx: x - origin.x, dy: y - origin.y };
+    const move = limitMove([...origins.values()], wanted.dx, wanted.dy, viewport);
     for (const [elementId, start] of origins) {
       nodesRef.current.get(elementId)?.position({ x: start.x + move.dx, y: start.y + move.dy });
     }
@@ -386,7 +402,11 @@ export function CanvasView() {
     const width = Math.max(element.shape === 'line' ? 1 : 8, Math.round(frame.width * node.scaleX()));
     const height = Math.max(element.shape === 'line' ? 1 : 8, Math.round(frame.height * node.scaleY()));
     node.scale({ x: 1, y: 1 });
-    setFrame(id, { x: Math.round(node.x()), y: Math.round(node.y()), width, height });
+    const resized = { x: Math.round(node.x()), y: Math.round(node.y()), width, height };
+    const next = grid && element.shape !== 'line' ? snapFrame(resized, grid, frame) : resized;
+    // React skips props that end up unchanged, so the node is moved back by hand.
+    node.position({ x: next.x, y: next.y });
+    setFrame(id, next);
   };
 
   const handleEditText = (id: string) => {
@@ -408,7 +428,7 @@ export function CanvasView() {
     setScroll((current) => clampScroll({ x: current.x + (event.evt.shiftKey ? event.evt.deltaY : event.evt.deltaX), y: current.y + (event.evt.shiftKey ? 0 : event.evt.deltaY) }));
   };
 
-  const draftFrame = draft ? (draft.mode === 'draw' && tool !== 'select' ? frameForShape(tool, draft.start, draft.end) : normalize(draft.start, draft.end)) : null;
+  const draftFrame = draft ? (draft.mode === 'draw' && tool !== 'select' ? drawnFrame(tool, draft.start, draft.end) : normalize(draft.start, draft.end)) : null;
   const previewFor = (frame: Frame): PreviewState | null =>
     previewing
       ? { run: previewRun, inView: frame.y - pageScroll < deviceHeight * 0.92, reducedMotion, onAction: handlePreviewAction }
@@ -421,7 +441,7 @@ export function CanvasView() {
   return (
     <div
       ref={containerRef}
-      className={`relative h-full w-full touch-none overflow-hidden [background-image:radial-gradient(rgb(255_255_255/0.09)_1px,transparent_1px)] [background-size:20px_20px] md:rounded-[20px] ${tool === 'select' ? '' : 'cursor-crosshair'}`}
+      className={`relative h-full w-full touch-none overflow-hidden ${BACKGROUND[canvasSettings.grid]} md:rounded-[20px] ${tool === 'select' ? '' : 'cursor-crosshair'}`}
       data-testid="canvas"
       // Pinches are taken before Konva sees them; otherwise it starts dragging
       // the element under a finger and swallows the rest of the gesture.
@@ -494,7 +514,7 @@ export function CanvasView() {
                   {...draftFrame}
                   height={Math.max(draftFrame.height, 1)}
                   fill={draft?.mode === 'marquee' ? 'rgba(134,211,255,0.14)' : 'rgba(185,168,255,0.16)'}
-                  stroke={GUIDE}
+                  stroke={theme.guide}
                   strokeWidth={1 / zoom}
                   dash={[6 / zoom, 4 / zoom]}
                   listening={false}
@@ -509,9 +529,9 @@ export function CanvasView() {
               flipEnabled={false}
               keepRatio={false}
               ignoreStroke
-              borderStroke={GUIDE}
+              borderStroke={theme.guide}
               borderStrokeWidth={1.5}
-              anchorStroke={SHELL_INSET}
+              anchorStroke={theme.shellInset}
               anchorFill="#f5f8ff"
               anchorSize={compact ? 14 : 9}
               anchorCornerRadius={compact ? 7 : 3}

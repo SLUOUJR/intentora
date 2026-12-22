@@ -17,6 +17,11 @@ Sketch-to-code tools turn a static picture into markup, but the behavior gets lo
 ## Features
 
 - **Behavior panel for every element**: appearance trigger (on load, on scroll, after a delay, on an event), animation with duration and easing, hover effect, click action (navigate to a page, open a modal, toggle, submit, scroll, external link) with feedback, empty/loading/error states, and free notes.
+- **Change prompts**: Intentora keeps a version each time you copy the full prompt. Edit the design later and get a prompt with only what changed, so the builder updates the site instead of regenerating it.
+- **Motion timeline**: drag when each element enters and for how long, play the whole page, or apply one consistent motion style.
+- **Section library**: ten ready sections with desktop and mobile layouts and their behavior written, plus your own saved sections.
+- **Palettes and mirroring**: build a palette from one color or an image with text held to 4.5:1 contrast, and flip the whole site between LTR and RTL.
+- **Command palette and settings**: `Ctrl+K` runs any command. Appearance, canvas, prompt defaults, house rules, new-project defaults and every command shortcut can be changed.
 - **Free sketching with smart conversion**: draw rectangles, text, images and lines, then accept a suggested component (navbar, hero, button, input, card, footer and more) or pick one from 14 component types.
 - **Desktop and mobile for the same page**: the desktop view sits in a browser window and the mobile view in a phone, both at true screen size. The mobile page arranges itself from the desktop design until you move something on it, and one button lets it follow desktop again. Every element keeps its behavior on both, and can be hidden on one of them.
 - **Everything stays inside the site**: drawing, moving and resizing stop at the edges, and the page grows when you place something below its end.

@@ -66,6 +66,19 @@ export function AccountMenu() {
               className={item}
               onClick={() => {
                 setExpanded(false);
+                open('settings');
+              }}
+              data-testid="settings"
+            >
+              <span className="text-ink-400">{icons.sliders}</span>
+              {t('settings.title')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setExpanded(false);
                 open('password');
               }}
               data-testid="change-password"

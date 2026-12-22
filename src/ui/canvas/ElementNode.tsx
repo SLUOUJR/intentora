@@ -2,7 +2,7 @@ import Konva from 'konva';
 import { useEffect, useRef, useState } from 'react';
 import { Circle, Group, Image as KonvaImage, Label, Line, Rect, Tag, Text } from 'react-konva';
 import type { Animation, CanvasElement, DesignTokens, Frame } from '../../model/schema';
-import { GUIDE, HOLO_STOPS, PLACEHOLDER_STROKE, SHELL, SHELL_INSET, UI_FONT } from './theme';
+import { PLACEHOLDER_STROKE, UI_FONT, useCanvasTheme } from './theme';
 
 const LINE_HIT_PADDING = 6;
 const MARK_INSET = 12;
@@ -187,6 +187,7 @@ export function ElementNode({
   onEditText,
   preview,
 }: ElementNodeProps) {
+  const theme = useCanvasTheme();
   const image = useHtmlImage(element.imageData);
   const groupRef = useRef<Konva.Group | null>(null);
   const [node, setNode] = useState<Konva.Group | null>(null);
@@ -339,19 +340,19 @@ export function ElementNode({
             text={hover.note || element.name || element.text}
             padding={6}
             fontSize={13}
-            fill={SHELL_INSET}
+            fill={theme.shellInset}
             fontFamily={UI_FONT}
             direction={direction}
           />
         </Label>
       )}
 
-      {!previewing && hovered && !selected && <Rect width={frame.width} height={frame.height} stroke={GUIDE} strokeWidth={1.5 * px} listening={false} />}
+      {!previewing && hovered && !selected && <Rect width={frame.width} height={frame.height} stroke={theme.guide} strokeWidth={1.5 * px} listening={false} />}
 
       {/* Not while selected: the label would stretch the resize box, which measures the whole group. */}
       {componentLabel && !previewing && hovered && !selected && (
         <Label x={labelInside && direction === 'rtl' ? MARK_INSET * 2 * px : 0} y={labelInside ? 0 : -20 * px} listening={false}>
-          <Tag fill={SHELL} cornerRadius={5 * px} />
+          <Tag fill={theme.shell} cornerRadius={5 * px} />
           <Text text={componentLabel} padding={4 * px} fontSize={11 * px} direction={uiDirection} fontFamily={UI_FONT} fill="#f5f8ff" />
         </Label>
       )}
@@ -361,11 +362,11 @@ export function ElementNode({
           x={direction === 'rtl' ? markInset : frame.width - markInset}
           y={Math.min(MARK_INSET * px, frame.height / 2)}
           radius={5 * px}
-          stroke={SHELL_INSET}
+          stroke={theme.shellInset}
           strokeWidth={1.5 * px}
           fillLinearGradientStartPoint={{ x: -5 * px, y: -5 * px }}
           fillLinearGradientEndPoint={{ x: 5 * px, y: 5 * px }}
-          fillLinearGradientColorStops={HOLO_STOPS}
+          fillLinearGradientColorStops={theme.holoStops}
           listening={false}
         />
       )}

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { isConfigured, useAiSettings } from '../ai/settings';
 import { refinePrompt } from '../ai/tasks';
 import { useAiTask } from '../ai/useAiTask';
+import { createVersion } from '../api/library';
 import { useT } from '../i18n';
 import { downloadText, fileSlug } from '../persistence/projectFile';
 import { countElements, generatePrompt } from '../prompt/generate';
 import { PROMPT_TARGETS, TARGET_PROFILES, type PromptTarget } from '../prompt/targets';
+import { useSettings } from '../settings/store';
 import { useEditor } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { copyText } from './clipboard';
@@ -23,15 +25,17 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
   const activePageId = useEditor((state) => state.activePageId);
   const aiReady = useAiSettings((state) => isConfigured(state.settings));
   const openAiSetup = useUi((state) => state.openAiSetup);
-  const [target, setTarget] = useState<PromptTarget>('claudeCode');
-  const [scope, setScope] = useState<'all' | 'page'>('all');
+  const preferences = useSettings((state) => state.settings.prompt);
+  const openStudio = useUi((state) => state.openStudio);
+  const [target, setTarget] = useState<PromptTarget>(preferences.target);
+  const [scope, setScope] = useState<'all' | 'page'>(preferences.scope);
   const [copied, setCopied] = useState(false);
   const [refined, setRefined] = useState<{ source: string; text: string } | null>(null);
   const [view, setView] = useState<'original' | 'refined'>('original');
   const refineTask = useAiTask();
 
   const pageIds = useMemo(() => (scope === 'all' ? project.pages.map((page) => page.id) : [activePageId]), [scope, project.pages, activePageId]);
-  const prompt = useMemo(() => generatePrompt(project, { target, pageIds }), [project, target, pageIds]);
+  const prompt = useMemo(() => generatePrompt(project, { target, pageIds, preferences }), [project, target, pageIds, preferences]);
   // A refinement belongs to the exact prompt it was made from.
   const refinedText = refined?.source === prompt ? refined.text : null;
   const shown = view === 'refined' && refinedText ? refinedText : prompt;
@@ -43,7 +47,13 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
   }, [copied]);
 
   const copy = async () => {
-    setCopied(await copyText(shown));
+    const done = await copyText(shown);
+    setCopied(done);
+    // Only a full prompt marks what the builder has: after a single page, the
+    // change prompt would treat every other page as already built.
+    if (done && scope === 'all' && preferences.saveVersionOnCopy) {
+      createVersion(project, t('versions.promptName', { target: TARGET_PROFILES[target].label }), 'prompt').catch((error: unknown) => console.error('Version not saved', error));
+    }
   };
 
   const refine = async () => {
@@ -80,6 +90,12 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
           ]}
           onChange={setScope}
         />
+        <span className="ms-auto">
+          <Button onClick={() => openStudio('versions')} testId="open-changes">
+            {icons.replay}
+            {t('versions.fromPrompt')}
+          </Button>
+        </span>
       </ModalHeader>
 
       {refinedText && (

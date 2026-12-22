@@ -157,6 +157,10 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
         </div>
       ) : (
         <div className="flex items-center gap-1">
+          <Button onClick={() => open('studio')} testId="studio">
+            {icons.bolt}
+            <span className="hidden lg:inline">{t('studio.open')}</span>
+          </Button>
           <span data-tour="ai">
             <AiButton />
           </span>
@@ -194,6 +198,8 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
         <Sheet title={t('topbar.more')} onClose={() => setSheet(null)} testId="sheet-panel-more">
           <ul className="divide-y divide-ink-800 pb-2">
             <MenuItem icon={icons.back} label={t('projects.back')} onClick={() => navigate({ name: 'projects' })} testId="all-projects" />
+            <MenuItem icon={icons.bolt} label={t('studio.open')} onClick={() => open('studio')} testId="studio" />
+            <MenuItem icon={icons.sliders} label={t('settings.title')} onClick={() => open('settings')} testId="settings" />
             <MenuItem
               icon={icons.sparkle}
               label={t('topbar.ai')}
