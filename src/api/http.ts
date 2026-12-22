@@ -1,6 +1,6 @@
-export type ApiErrorCode = 'unauthorized' | 'invalidLogin' | 'invalidCredentials' | 'alreadySetUp' | 'rateLimited' | 'invalidProject' | 'notFound' | 'tooLarge' | 'tooManyProjects' | 'network' | 'server';
+export type ApiErrorCode = 'unauthorized' | 'invalidLogin' | 'invalidCredentials' | 'alreadySetUp' | 'rateLimited' | 'invalidProject' | 'notFound' | 'tooLarge' | 'tooManyProjects' | 'tooManyBlocks' | 'network' | 'server';
 
-const KNOWN: readonly string[] = ['unauthorized', 'invalidLogin', 'invalidCredentials', 'alreadySetUp', 'rateLimited', 'invalidProject', 'notFound', 'tooLarge', 'tooManyProjects'];
+const KNOWN: readonly string[] = ['unauthorized', 'invalidLogin', 'invalidCredentials', 'alreadySetUp', 'rateLimited', 'invalidProject', 'notFound', 'tooLarge', 'tooManyProjects', 'tooManyBlocks'];
 
 export class ApiError extends Error {
   constructor(

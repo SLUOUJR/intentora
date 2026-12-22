@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -148,6 +149,71 @@ describe('projects', () => {
     expect((await call(`/api/projects/${project.id}`, { cookie: other })).status).toBe(404);
     expect((await call(`/api/projects/${project.id}`, { method: 'DELETE', cookie: other })).status).toBe(404);
     expect(((await (await call('/api/projects', { cookie: other })).json()) as { projects: unknown[] }).projects).toHaveLength(0);
+  });
+});
+
+function signInAsOther(): string {
+  db.prepare("INSERT INTO users (id, username, password_hash, created_at) VALUES ('u2', 'other', 'x', '')").run();
+  db.prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, 'u2', '', '9999')").run(createHash('sha256').update('other-token').digest('hex'));
+  return 'intentora_session=other-token';
+}
+
+describe('versions', () => {
+  it('saves, reads and deletes versions, for the owner only', async () => {
+    const cookie = await setUp();
+    const sample = createSampleProject();
+    const { project } = (await (await call('/api/projects', { method: 'POST', cookie, body: sample })).json()) as { project: { id: string } };
+    const path = `/api/projects/${project.id}/versions`;
+    const created = await call(path, { method: 'POST', cookie, body: { name: 'First', kind: 'manual', project: sample } });
+    expect(created.status).toBe(201);
+    const { version } = (await created.json()) as { version: { id: string } };
+    expect(await (await call(`${path}/${version.id}`, { cookie })).json()).toMatchObject({ project: { id: project.id, name: sample.name } });
+
+    const other = signInAsOther();
+    expect(await (await call(path, { cookie: other })).json()).toEqual({ versions: [] });
+    expect((await call(`${path}/${version.id}`, { cookie: other })).status).toBe(404);
+    expect((await call(`${path}/${version.id}`, { method: 'DELETE', cookie: other })).status).toBe(404);
+    expect((await call(path, { method: 'POST', cookie: other, body: { name: 'x', kind: 'manual', project: sample } })).status).toBe(404);
+
+    expect((await call(`${path}/${version.id}`, { method: 'DELETE', cookie })).status).toBe(200);
+    expect(await (await call(path, { cookie })).json()).toEqual({ versions: [] });
+  });
+
+  it('skips repeated prompt versions and keeps named ones when the history is full', async () => {
+    const cookie = await setUp();
+    const sample = createSampleProject();
+    const { project } = (await (await call('/api/projects', { method: 'POST', cookie, body: sample })).json()) as { project: { id: string } };
+    const path = `/api/projects/${project.id}/versions`;
+    const save = (name: string, kind: 'manual' | 'prompt', projectName: string) => call(path, { method: 'POST', cookie, body: { name, kind, project: { ...sample, name: projectName } } });
+    await save('Keep me', 'manual', 'v0');
+    for (let index = 0; index < 42; index += 1) await save(`Prompt ${index}`, 'prompt', `v${index}`);
+    await save('Repeat', 'prompt', 'v41');
+    const { versions } = (await (await call(path, { cookie })).json()) as { versions: { name: string }[] };
+    expect(versions).toHaveLength(40);
+    expect(versions[0]?.name).toBe('Prompt 41');
+    expect(versions.at(-1)?.name).toBe('Keep me');
+  });
+});
+
+describe('settings and blocks', () => {
+  it('stores settings per user', async () => {
+    const cookie = await setUp();
+    expect(await (await call('/api/settings', { cookie })).json()).toEqual({ settings: null });
+    const saved = await call('/api/settings', { method: 'PUT', cookie, body: { canvas: { snap: true } } });
+    expect(await saved.json()).toMatchObject({ settings: { canvas: { snap: true, gridSize: 8 } } });
+    expect(await (await call('/api/settings', { cookie: signInAsOther() })).json()).toEqual({ settings: null });
+    expect((await call('/api/settings', { method: 'PUT', body: {} })).status).toBe(401);
+  });
+
+  it('validates blocks and keeps them private', async () => {
+    const cookie = await setUp();
+    const block = { name: 'Hero', direction: 'ltr', height: { desktop: 10, mobile: 10 }, elements: createSampleProject().pages[0]?.elements.slice(0, 1) };
+    expect((await call('/api/blocks', { method: 'POST', cookie, body: { ...block, elements: [] } })).status).toBe(422);
+    const { block: saved } = (await (await call('/api/blocks', { method: 'POST', cookie, body: block })).json()) as { block: { id: string } };
+    const other = signInAsOther();
+    expect(await (await call('/api/blocks', { cookie: other })).json()).toEqual({ blocks: [] });
+    expect((await call(`/api/blocks/${saved.id}`, { method: 'DELETE', cookie: other })).status).toBe(404);
+    expect((await call(`/api/blocks/${saved.id}`, { method: 'DELETE', cookie })).status).toBe(200);
   });
 });
 

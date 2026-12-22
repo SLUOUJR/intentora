@@ -3,10 +3,20 @@ import { colorReference, describeBehavior, elementLabel } from './describe';
 import { buildLayoutTree, describePlacement, flattenTree, type LayoutNode } from './layout';
 import { TARGET_PROFILES, type PromptTarget } from './targets';
 
+export interface PromptPreferences {
+  houseRules: string;
+  flow: boolean;
+  accessibility: boolean;
+  checklist: boolean;
+}
+
 export interface PromptOptions {
   target: PromptTarget;
   pageIds: string[];
+  preferences?: PromptPreferences;
 }
+
+const FULL_PROMPT: PromptPreferences = { houseRules: '', flow: true, accessibility: true, checklist: true };
 
 const LANGUAGE_NAMES: Record<string, string> = { ar: 'Arabic', en: 'English', fr: 'French', es: 'Spanish', tr: 'Turkish', ur: 'Urdu' };
 
@@ -85,7 +95,7 @@ function flowSection(pages: Page[]): string {
   return ['## Navigation flow', '', '```mermaid', 'flowchart LR', ...nodes, ...edges, '```', ''].join('\n');
 }
 
-function elementDetail(element: CanvasElement, project: Project): string[] {
+export function elementDetail(element: CanvasElement, project: Project): string[] {
   const details: string[] = [];
   if (element.text.trim()) details.push(`Content: “${quote(element.text)}”`);
   const fill = colorReference(element.style.fill, project.tokens);
@@ -155,7 +165,12 @@ function accessibilityLines(page: Page): string[] {
   ];
 }
 
-function pageSection(page: Page, index: number, project: Project): string {
+export function houseRulesSection(houseRules: string): string {
+  const rules = houseRules.trim();
+  return rules ? `## House rules\n\nThe designer sets these for every project. They win over the defaults in this prompt.\n\n${rules}\n` : '';
+}
+
+export function pageSection(page: Page, index: number, project: Project, includeAccessibility = true): string {
   const parts = [`## Page ${index + 1}: ${quote(page.name)} (\`${page.path}\`)`, ''];
   if (page.purpose.trim()) parts.push(`**Purpose:** ${quote(page.purpose)}`, '');
 
@@ -181,7 +196,7 @@ function pageSection(page: Page, index: number, project: Project): string {
     );
   }
 
-  parts.push('### Accessibility', '', bullets(accessibilityLines(page)), '');
+  if (includeAccessibility) parts.push('### Accessibility', '', bullets(accessibilityLines(page)), '');
   return parts.join('\n');
 }
 
@@ -202,6 +217,7 @@ function checklistSection(project: Project, pages: Page[]): string {
 
 export function generatePrompt(project: Project, options: PromptOptions): string {
   const profile = TARGET_PROFILES[options.target];
+  const preferences = options.preferences ?? FULL_PROMPT;
   const pages = project.pages.filter((page) => options.pageIds.includes(page.id));
 
   const sections = [
@@ -216,11 +232,12 @@ export function generatePrompt(project: Project, options: PromptOptions): string
     '',
     bullets(profile.workflow),
     '',
+    ...[houseRulesSection(preferences.houseRules)].filter(Boolean),
     tokensSection(project),
     siteMapSection(project, pages),
-    ...[flowSection(pages)].filter(Boolean),
-    ...pages.map((page) => pageSection(page, project.pages.indexOf(page), project)),
-    checklistSection(project, pages),
+    ...(preferences.flow ? [flowSection(pages)].filter(Boolean) : []),
+    ...pages.map((page) => pageSection(page, project.pages.indexOf(page), project, preferences.accessibility)),
+    ...(preferences.checklist ? [checklistSection(project, pages)] : []),
     bullets(profile.closing),
     '',
   ];

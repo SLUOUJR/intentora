@@ -26,6 +26,28 @@ const MIGRATIONS = [
      updated_at TEXT NOT NULL
    );
    CREATE INDEX projects_user ON projects(user_id, updated_at);`,
+  `CREATE TABLE user_settings (
+     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     data TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   );
+   CREATE TABLE library_blocks (
+     id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     data TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX library_blocks_user ON library_blocks(user_id, created_at);
+   CREATE TABLE project_versions (
+     id TEXT PRIMARY KEY,
+     project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     kind TEXT NOT NULL,
+     data TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX project_versions_project ON project_versions(project_id, created_at);`,
 ];
 
 export type Database = DatabaseSync;
