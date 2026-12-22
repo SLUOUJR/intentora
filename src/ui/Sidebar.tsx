@@ -1,6 +1,7 @@
 import { useT } from '../i18n';
 import { elementLabel } from '../prompt/describe';
 import { findPage, useEditor } from '../store/projectStore';
+import { Companion } from './canvas/Companion';
 import { icons } from './icons';
 
 export function PagesPanel() {
@@ -12,7 +13,7 @@ export function PagesPanel() {
   return (
     <section className="border-b border-ink-800 p-3">
       <div className="mb-2 flex items-center justify-between px-1">
-        <h2 className="text-[11px] font-semibold tracking-[0.08em] text-ink-400 uppercase">{t('pages.title')}</h2>
+        <h2 className="text-[13px] font-medium text-ink-200">{t('pages.title')}</h2>
         <button
           type="button"
           className="grid size-7 place-items-center rounded-md text-ink-300 hover:bg-ink-800 hover:text-ink-100"
@@ -31,8 +32,8 @@ export function PagesPanel() {
               type="button"
               onClick={() => setActivePage(page.id)}
               aria-current={page.id === activePageId ? 'page' : undefined}
-              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm transition-colors ${
-                page.id === activePageId ? 'bg-ink-800 text-ink-100' : 'text-ink-300 hover:bg-ink-850 hover:text-ink-100'
+              className={`flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-start text-sm transition-colors ${
+                page.id === activePageId ? 'lit' : 'text-ink-300 hover:bg-ink-850 hover:text-ink-100'
               }`}
             >
               <span className="text-ink-400">{icons.file}</span>
@@ -63,7 +64,7 @@ export function LayersPanel() {
 
   return (
     <section className="flex min-h-0 flex-1 flex-col p-3">
-      <h2 className="mb-2 px-1 text-[11px] font-semibold tracking-[0.08em] text-ink-400 uppercase">{t('layers.title')}</h2>
+      <h2 className="mb-2 px-1 text-[13px] font-medium text-ink-200">{t('layers.title')}</h2>
       {layers.length === 0 ? (
         <p className="px-1 text-sm text-ink-500">{t('layers.empty')}</p>
       ) : (
@@ -76,16 +77,16 @@ export function LayersPanel() {
                 <button
                   type="button"
                   onClick={(event) => select([element.id], event.shiftKey)}
-                  className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm transition-colors ${
-                    selected ? 'bg-ink-100 text-ink-950' : 'text-ink-300 hover:bg-ink-850 hover:text-ink-100'
+                  className={`flex min-w-0 flex-1 items-center gap-2 rounded-[10px] px-2 py-1.5 text-start text-sm transition-colors ${
+                    selected ? 'lit' : 'text-ink-300 hover:bg-ink-850 hover:text-ink-100'
                   } ${hidden ? 'opacity-50' : ''}`}
                   title={hidden ? t('canvas.hiddenHere') : undefined}
                 >
-                  {element.groupId && <span className={`size-1.5 shrink-0 rounded-full ${selected ? 'bg-ink-950' : 'bg-ink-400'}`} title={t('layers.grouped')} />}
+                  {element.groupId && <span className={`size-1.5 shrink-0 rounded-full bg-ink-400`} title={t('layers.grouped')} />}
                   <span className="min-w-0 flex-1 truncate" dir="auto">
                     {element.name.trim() || element.text.trim() || t(`component.${element.component}`)}
                   </span>
-                  <span className={`shrink-0 text-[10px] tracking-wide uppercase ${selected ? 'text-ink-700' : 'text-ink-500'}`}>
+                  <span className={`shrink-0 text-[11px] ${selected ? 'text-ink-300' : 'text-ink-500'}`}>
                     {t(`component.${element.component}`)}
                   </span>
                   {hidden && <span className="shrink-0">{icons.eyeOff}</span>}
@@ -109,13 +110,14 @@ export function LayersPanel() {
 
 export function Sidebar() {
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-e border-ink-800 bg-ink-900">
+    <aside className="glass flex w-60 shrink-0 flex-col overflow-hidden rounded-[20px]">
       <div data-tour="pages">
         <PagesPanel />
       </div>
       <div data-tour="layers" className="flex min-h-0 flex-1 flex-col">
         <LayersPanel />
       </div>
+      <Companion />
     </aside>
   );
 }

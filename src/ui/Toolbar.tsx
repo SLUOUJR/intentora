@@ -29,15 +29,15 @@ export function Toolbar() {
   const compact = useCompactLayout();
   // Floats above the artboard on desktop and sits within thumb reach on phones.
   const placement = compact
-    ? 'bottom-3 left-1/2 max-w-[calc(100%-1rem)] -translate-x-1/2 overflow-x-auto [&_button[aria-label]]:size-8'
-    : 'top-4 left-1/2 -translate-x-1/2';
+    ? 'inset-x-2 bottom-3 mx-auto max-w-sm justify-between [&_button[aria-label]]:h-9 [&_button[aria-label]]:w-auto [&_button[aria-label]]:min-w-0 [&_button[aria-label]]:max-w-9 [&_button[aria-label]]:flex-1'
+    : 'top-4 left-1/2 w-max -translate-x-1/2';
 
   if (previewing) {
     return (
       <div
         role="toolbar"
         aria-label={t('tools.label')}
-        className={`absolute z-10 flex items-center gap-1 rounded-xl border border-signal/40 ${placement} bg-ink-850/90 p-1 shadow-2xl shadow-black/50 backdrop-blur`}
+        className={`glass-strong absolute z-10 flex items-center gap-1 rounded-2xl p-1 ${placement}`}
       >
         <IconButton label={t('preview.replay')} onClick={replayPreview} testId="preview-replay">
           {icons.replay}
@@ -46,11 +46,12 @@ export function Toolbar() {
           type="button"
           onClick={() => setPreviewing(false)}
           data-testid="preview-exit"
-          className="flex h-9 items-center gap-2 rounded-lg bg-signal px-3 text-sm font-semibold text-ink-950 hover:brightness-110"
+          className="flex h-9 items-center gap-2 rounded-[10px] foil px-3 text-sm font-semibold"
         >
           {icons.stop}
           {t('preview.exit')}
         </button>
+        {!compact && <span className="px-3 text-xs whitespace-nowrap text-ink-200">{t('preview.hint')}</span>}
       </div>
     );
   }
@@ -60,7 +61,7 @@ export function Toolbar() {
       role="toolbar"
       aria-label={t('tools.label')}
       data-tour="tools"
-      className={`absolute z-10 flex items-center gap-0.5 rounded-xl border border-ink-700 bg-ink-850/90 p-1 shadow-2xl shadow-black/50 backdrop-blur ${placement}`}
+      className={`glass-strong absolute z-10 flex items-center gap-0.5 rounded-2xl p-1 ${placement}`}
     >
       {TOOLS.map((entry) => (
         <IconButton key={entry.tool} label={t(entry.label)} active={tool === entry.tool} onClick={() => setTool(entry.tool)} testId={`tool-${entry.tool}`}>

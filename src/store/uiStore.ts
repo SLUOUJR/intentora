@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import type { Behavior } from '../model/schema';
+import { readFlag, writeFlag } from '../persistence/localFlags';
+
+const COMPANION_KEY = 'intentora.companion';
 
 export type Dialog = 'prompt' | 'ai' | 'check' | 'build' | 'whatsNew' | 'password';
 export type MobileSheet = 'pages' | 'layers' | 'edit' | 'more';
@@ -19,6 +22,8 @@ interface UiState {
   touring: boolean;
   sheet: MobileSheet | null;
   build: BuildResult | null;
+  companion: boolean;
+  toggleCompanion: () => void;
   open: (dialog: Dialog) => void;
   openAiSetup: () => void;
   close: () => void;
@@ -39,6 +44,12 @@ export const useUi = create<UiState>((set, get) => ({
   touring: false,
   sheet: null,
   build: null,
+  companion: readFlag(COMPANION_KEY) !== 'off',
+  toggleCompanion: () => {
+    const companion = !get().companion;
+    writeFlag(COMPANION_KEY, companion ? 'on' : 'off');
+    set({ companion });
+  },
   open: (dialog) => set({ dialog, returnTo: null, sheet: null }),
   openAiSetup: () => set({ returnTo: get().dialog, dialog: 'ai' }),
   close: () => set({ dialog: get().returnTo, returnTo: null }),

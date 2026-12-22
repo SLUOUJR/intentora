@@ -73,7 +73,7 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
               autoComplete="off"
               spellCheck={false}
               dir="ltr"
-              className="w-full rounded-md border border-ink-700 bg-ink-900 px-2.5 py-1.5 font-mono text-sm text-ink-100 hover:border-ink-600 focus:border-ink-400 focus:outline-none"
+              className="field px-2.5 py-1.5 font-mono text-sm"
               value={draft.apiKey}
               maxLength={500}
               onChange={(event) => update({ apiKey: event.target.value })}

@@ -13,6 +13,10 @@ export const VIEWPORTS = ['desktop', 'mobile'] as const;
 export const viewportSchema = z.enum(VIEWPORTS);
 
 export const VIEWPORT_WIDTH: Record<Viewport, number> = { desktop: 1440, mobile: 390 };
+// What fits on the screen before scrolling.
+export const SCREEN_HEIGHT: Record<Viewport, number> = { desktop: 900, mobile: 844 };
+
+export const MOBILE_LAYOUTS = ['auto', 'custom'] as const;
 
 export const SHAPE_KINDS = ['rect', 'text', 'image', 'line'] as const;
 
@@ -136,6 +140,9 @@ export const pageSchema = z.object({
     desktop: z.number().int().min(200).max(20_000),
     mobile: z.number().int().min(200).max(20_000),
   }),
+  // 'auto' rebuilds the mobile frames from desktop on every edit; the first edit
+  // on the mobile canvas turns it into 'custom'. Older files were laid out by hand.
+  mobileLayout: z.enum(MOBILE_LAYOUTS).default('custom'),
   elements: z.array(elementSchema).max(2000),
 });
 

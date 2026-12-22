@@ -6,7 +6,7 @@ import { icons } from '../icons';
 import { Modal, ModalHeader } from '../Modal';
 import { errorKey } from './errors';
 
-const inputClass = 'h-9 w-full rounded-md border border-ink-700 bg-ink-950 px-3 text-sm text-ink-100 hover:border-ink-600 focus:border-ink-300 focus:outline-none';
+const inputClass = 'field h-10 px-3 text-sm';
 
 export function PasswordDialog({ onClose }: { onClose: () => void }) {
   const t = useT();

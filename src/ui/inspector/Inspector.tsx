@@ -28,8 +28,8 @@ export function InspectorContent() {
                 aria-selected={tab === candidate}
                 data-testid={`tab-${candidate}`}
                 onClick={() => setTab(candidate)}
-                className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                  tab === candidate ? 'bg-ink-800 text-ink-100' : 'text-ink-400 hover:text-ink-100'
+                className={`flex-1 rounded-[10px] px-3 py-1.5 text-sm font-medium transition-colors ${
+                  tab === candidate ? 'lit' : 'text-ink-400 hover:text-ink-100'
                 }`}
               >
                 {t(candidate === 'element' ? 'inspector.element' : 'inspector.behavior')}
@@ -56,7 +56,7 @@ export function InspectorContent() {
 export function Inspector() {
   const t = useT();
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-s border-ink-800 bg-ink-900" aria-label={t('inspector.element')} data-tour="inspector">
+    <aside className="glass flex w-[19rem] shrink-0 flex-col overflow-hidden rounded-[20px]" aria-label={t('inspector.element')} data-tour="inspector">
       <InspectorContent />
     </aside>
   );
