@@ -45,6 +45,7 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 
 - The exit button of the behavior preview was squashed on phones.
 - Keyboard shortcuts work on Arabic keyboards.
+- A shortcut pressed as soon as the editor appears is no longer lost, and the first edit is always saved.
 - Pinch to zoom no longer stops when a finger lands on an element.
 - The zoom control no longer covers the top of the page on phones.
 
