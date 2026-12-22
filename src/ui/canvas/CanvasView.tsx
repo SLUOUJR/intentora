@@ -539,12 +539,12 @@ export function CanvasView() {
               />
               {visibleElements.map(({ element, frame }) => (
                 <ElementNode
-                  // Text measured with a fallback font keeps its old line breaks until it is drawn anew.
-                  key={`${element.id}:${fontVersion}`}
+                  key={element.id}
                   element={element}
                   frame={frame}
                   fontSize={lerp(fontSizeFor(element.style, morph.from), fontSizeFor(element.style, viewport), morph.progress)}
                   tokens={project.tokens}
+                  fontVersion={fontVersion}
                   direction={project.siteDirection}
                   uiDirection={LOCALES[locale].dir}
                   siteWidth={artboardWidth}

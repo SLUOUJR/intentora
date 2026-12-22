@@ -54,6 +54,7 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 - A dialog's close button is no longer covered by its content.
 - Keyboard shortcuts work on Arabic keyboards.
 - The editor is ready the moment it appears: a first shortcut or drawing is no longer lost, and the first edit is always saved.
+- A font that finishes loading no longer interrupts a drag or a double click.
 - Pinch to zoom no longer stops when a finger lands on an element.
 - The zoom control no longer covers the top of the page on phones.
 

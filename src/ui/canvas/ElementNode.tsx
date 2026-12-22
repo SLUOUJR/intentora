@@ -1,5 +1,5 @@
 import Konva from 'konva';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Circle, Group, Image as KonvaImage, Label, Line, Rect, Tag, Text } from 'react-konva';
 import { fontWeightOf, gradientLine, shadowOf, textAlignOf, textDirectionOf, withOpacity } from '../../model/appearance';
 import { HEADING_SIZE, type Animation, type CanvasElement, type DesignTokens, type Frame } from '../../model/schema';
@@ -157,6 +157,9 @@ interface ElementNodeProps {
   frame: Frame;
   fontSize: number;
   tokens: DesignTokens;
+  // Text measured with a fallback font keeps its old line breaks until it is drawn anew.
+  // Only the text is: replacing the whole element would end a drag or a double click.
+  fontVersion: number;
   direction: 'ltr' | 'rtl';
   uiDirection: 'ltr' | 'rtl';
   siteWidth: number;
@@ -182,6 +185,7 @@ export function ElementNode({
   frame,
   fontSize,
   tokens,
+  fontVersion,
   direction,
   uiDirection,
   siteWidth,
@@ -336,15 +340,15 @@ export function ElementNode({
       {isLine && <Rect width={Math.max(frame.width, 1)} height={Math.max(frame.height, 1)} fill={visible(style.stroke ?? PLACEHOLDER_STROKE)} listening={false} />}
 
       {element.text && element.shape !== 'image' && !isLine && !editing && menu.length === 0 && (
-        <Text {...textProps} text={element.text} width={frame.width} padding={isText ? 0 : 12} align={textAlignOf(element, direction)} wrap="word" />
+        <Text key={fontVersion} {...textProps} text={element.text} width={frame.width} padding={isText ? 0 : 12} align={textAlignOf(element, direction)} wrap="word" />
       )}
 
       {/* The running site puts the brand at the start and the links at the end. */}
       {menu.length > 0 && !editing && (
-        <>
+        <Fragment key={fontVersion}>
           <Text {...textProps} text={menu[0]} x={NAV_INSET} width={frame.width - NAV_INSET * 2} align={startSide} fontSize={fontSize * NAV_BRAND_SCALE} fontStyle="700" wrap="none" />
           <Text {...textProps} text={menu.slice(1).join('\u2003\u2002')} x={NAV_INSET} width={frame.width - NAV_INSET * 2} align={endSide} wrap="none" />
-        </>
+        </Fragment>
       )}
 
       {previewing && hovered && (hover.effect === 'glow' || hover.effect === 'darken' || hover.effect === 'lighten') && (

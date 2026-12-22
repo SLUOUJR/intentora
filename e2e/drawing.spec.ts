@@ -16,6 +16,9 @@ async function draw(page: Page, tool: string, from: [number, number], to: [numbe
   await page.mouse.up();
 }
 
+// A test can click before the canvas has painted what it just drew; a person cannot.
+const nextPaint = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
 const layers = (page: Page) => page.getByTestId('layers').locator('li');
 
 test('types text on the canvas and keeps its box as tall as the words', async ({ page }) => {
@@ -35,10 +38,28 @@ test('types text on the canvas and keeps its box as tall as the words', async ({
   await expect(size).toHaveValue('48');
 
   const box = (await page.getByTestId('canvas').boundingBox())!;
+  await nextPaint(page);
   await page.mouse.dblclick(box.x + 270, box.y + 215);
   await editor.fill('');
   await editor.press('Escape');
   await expect(layers(page)).toHaveCount(0);
+});
+
+test('a font that arrives during a drag does not interrupt it', async ({ page }) => {
+  await draw(page, 'rect', [250, 200], [330, 240]);
+  const x = page.getByLabel('X', { exact: true });
+  const start = Number(await x.inputValue());
+  const width = Number(await page.getByLabel('W', { exact: true }).inputValue());
+
+  const box = (await page.getByTestId('canvas').boundingBox())!;
+  await page.mouse.move(box.x + 290, box.y + 220);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 310, box.y + 220);
+  await page.evaluate(() => document.fonts.dispatchEvent(new Event('loadingdone')));
+  await nextPaint(page);
+  await page.mouse.move(box.x + 410, box.y + 220);
+  await page.mouse.up();
+  await expect.poll(async () => Number(await x.inputValue()) - start).toBeGreaterThan(width);
 });
 
 test('draws a circle with a gradient and runs it', async ({ page }) => {
@@ -103,7 +124,8 @@ test('a drawn dialog opens and its close button can be pressed', async ({ page }
   await page.getByTestId('build').click();
   await page.getByTestId('site-route').selectOption({ label: 'Page 3' });
   const site = page.frameLocator('[data-testid=build-preview]');
-  await site.getByRole('button', { name: 'Open details' }).click();
+  // By keyboard, as the browser can hand a mouse click to the editor while the sandboxed frame is new.
+  await site.getByRole('button', { name: 'Open details' }).press('Enter');
   await expect(site.locator('dialog[open]')).toBeVisible();
   // The preview is scaled down, which throws off the hit test in locator.click.
   await expect(async () => {

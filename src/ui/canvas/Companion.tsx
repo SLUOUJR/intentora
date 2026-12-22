@@ -38,7 +38,7 @@ export function Companion() {
           dir="ltr"
         >
           <Stage width={WIDTH[viewport]} height={height} listening={false}>
-            <Layer key={fontVersion}>
+            <Layer>
               <Group scaleX={scale} scaleY={scale}>
                 <Rect width={VIEWPORT_WIDTH[viewport]} height={SCREEN_HEIGHT[viewport]} fill={project.tokens.colors.background} />
                 {page.elements.map((element) => {
@@ -51,6 +51,7 @@ export function Companion() {
                         frame={frame}
                         fontSize={fontSizeFor(element.style, viewport)}
                         tokens={project.tokens}
+                        fontVersion={fontVersion}
                         direction={project.siteDirection}
                         uiDirection={project.siteDirection}
                         siteWidth={VIEWPORT_WIDTH[viewport]}
