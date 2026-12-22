@@ -131,6 +131,9 @@ export function CanvasView() {
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    // The observer reports after the first paint, and a press before that would miss the canvas.
+    const { width, height } = container.getBoundingClientRect();
+    setSize({ width, height });
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
     });

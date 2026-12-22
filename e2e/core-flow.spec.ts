@@ -63,16 +63,18 @@ test('saves the project to the server and keeps it after a reload', async ({ pag
   await expect(page.getByText('Page 3')).toBeVisible();
 });
 
-test('accepts a shortcut pressed the moment the editor appears', async ({ page }) => {
+test('is ready for a shortcut and a drawing the moment the editor appears', async ({ page }) => {
   await page.getByTestId('breadcrumb-projects').click();
   await page.evaluate(() => {
     // The observer runs right after the editor enters the page, before anyone could react.
     new MutationObserver((_, observer) => {
       if (!document.querySelector('[data-testid="tool-rect"]')) return;
       observer.disconnect();
+      document.body.dataset.canvasReady = String(document.querySelector('[data-testid="canvas"] canvas') !== null);
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true }));
     }).observe(document.body, { childList: true, subtree: true });
   });
   await page.getByTestId('project-card').click();
   await expect(page.getByTestId('tool-rect')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('body')).toHaveAttribute('data-canvas-ready', 'true');
 });
