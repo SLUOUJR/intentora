@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import type { Behavior } from '../model/schema';
 
-export type Dialog = 'prompt' | 'ai' | 'check' | 'build' | 'whatsNew' | 'password';
+export type Dialog = 'prompt' | 'ai' | 'check' | 'build' | 'whatsNew' | 'password' | 'studio' | 'settings' | 'commands';
+export const STUDIO_TABS = ['blocks', 'motion', 'colors', 'mirror', 'versions'] as const;
+export type StudioTab = (typeof STUDIO_TABS)[number];
 export type MobileSheet = 'pages' | 'layers' | 'edit' | 'more';
 
 export interface BuildResult {
@@ -19,7 +21,9 @@ interface UiState {
   touring: boolean;
   sheet: MobileSheet | null;
   build: BuildResult | null;
+  studioTab: StudioTab;
   open: (dialog: Dialog) => void;
+  openStudio: (tab: StudioTab) => void;
   openAiSetup: () => void;
   close: () => void;
   setPreviewing: (previewing: boolean) => void;
@@ -39,6 +43,8 @@ export const useUi = create<UiState>((set, get) => ({
   touring: false,
   sheet: null,
   build: null,
+  studioTab: 'blocks',
+  openStudio: (studioTab) => set({ studioTab, dialog: 'studio', returnTo: null, sheet: null }),
   open: (dialog) => set({ dialog, returnTo: null, sheet: null }),
   openAiSetup: () => set({ returnTo: get().dialog, dialog: 'ai' }),
   close: () => set({ dialog: get().returnTo, returnTo: null }),

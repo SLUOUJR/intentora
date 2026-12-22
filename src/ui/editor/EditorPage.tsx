@@ -5,6 +5,7 @@ import { fetchProject } from '../../api/projects';
 import { useT } from '../../i18n';
 import { useAutosave } from '../../persistence/useAutosave';
 import { navigate } from '../../router';
+import { useSettings } from '../../settings/store';
 import { useEditor } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
 import { CanvasView } from '../canvas/CanvasView';
@@ -45,7 +46,8 @@ export function EditorPage({ projectId }: { projectId: string }) {
         const editor = useEditor.getState();
         editor.loadProject(project);
         useUi.setState({ build: null });
-        if (isCompactViewport()) editor.setViewport('mobile');
+        const { startViewport } = useSettings.getState().settings.canvas;
+        editor.setViewport(startViewport === 'auto' ? (isCompactViewport() ? 'mobile' : 'desktop') : startViewport);
         const onboarding = decideOnboarding(false, __APP_VERSION__);
         if (onboarding === 'tour') useUi.getState().setTouring(true);
         if (onboarding === 'whatsNew') useUi.getState().open('whatsNew');

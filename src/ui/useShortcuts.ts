@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
-import { useEditor, type Tool } from '../store/projectStore';
+import { commandForShortcut } from '../commands/commands';
+import { shortcutOf } from '../commands/shortcuts';
+import { useSettings } from '../settings/store';
+import { useEditor } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 
-const TOOL_KEYS: Record<string, Tool> = { v: 'select', r: 'rect', t: 'text', i: 'image', l: 'line' };
-const NUDGE = 1;
-const NUDGE_LARGE = 10;
+// Second bindings people expect from other editors; they always work.
+const FIXED_ALIASES: Record<string, string> = { 'mod+y': 'mod+shift+z', backspace: 'delete' };
+const ARROWS: Record<string, [x: number, y: number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
 
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
@@ -14,55 +17,42 @@ export function useShortcuts(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isTyping(event.target) || document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open]')) return;
+      const { shortcuts, canvas } = useSettings.getState().settings;
+      const pressed = shortcutOf(event);
+      if (!pressed) return;
+      const command = commandForShortcut(pressed, shortcuts) ?? defaultAlias(pressed);
+      if (isTyping(event.target) && command?.id !== 'view.commands') return;
+
       const editor = useEditor.getState();
       const ui = useUi.getState();
-      const key = event.key.toLowerCase();
-      const command = event.ctrlKey || event.metaKey;
-
-      if (!command && !event.altKey && key === 'p') {
-        ui.setPreviewing(!ui.previewing);
+      if (ui.previewing && !command?.worksInPreview) {
+        if (pressed === 'esc') ui.setPreviewing(false);
         return;
       }
-      if (ui.previewing) {
-        if (key === 'escape') ui.setPreviewing(false);
+      if (command) {
+        event.preventDefault();
+        command.run();
         return;
       }
-
-      if (command && key === 'z') {
-        event.preventDefault();
-        if (event.shiftKey) editor.redo();
-        else editor.undo();
-      } else if (command && key === 'y') {
-        event.preventDefault();
-        editor.redo();
-      } else if (command && key === 'd') {
-        event.preventDefault();
-        editor.duplicateSelected();
-      } else if (command && key === 'g') {
-        event.preventDefault();
-        if (event.shiftKey) editor.ungroupSelected();
-        else editor.groupSelected();
-      } else if (command && key === 'a') {
-        event.preventDefault();
-        const page = editor.project.pages.find((candidate) => candidate.id === editor.activePageId);
-        editor.select(page?.elements.filter((element) => element.frames[editor.viewport]).map((element) => element.id) ?? []);
-      } else if (key === 'delete' || key === 'backspace') {
-        editor.deleteSelected();
-      } else if (key === 'escape') {
+      if (pressed === 'esc') {
         editor.select([]);
         editor.setTool('select');
-      } else if (key.startsWith('arrow') && editor.selectedIds.length > 0) {
+        return;
+      }
+      const arrow = ARROWS[event.key.toLowerCase()];
+      if (arrow && editor.selectedIds.length > 0) {
         event.preventDefault();
-        const step = event.shiftKey ? NUDGE_LARGE : NUDGE;
-        const dx = key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0;
-        const dy = key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0;
-        editor.moveElements(editor.selectedIds, dx, dy);
-      } else if (!command && !event.altKey && TOOL_KEYS[key]) {
-        editor.setTool(TOOL_KEYS[key]);
+        const step = event.shiftKey ? canvas.nudgeLarge : canvas.nudge;
+        editor.moveElements(editor.selectedIds, arrow[0] * step, arrow[1] * step);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [enabled]);
+}
+
+function defaultAlias(pressed: string) {
+  const original = FIXED_ALIASES[pressed];
+  return original ? commandForShortcut(original, {}) : undefined;
 }
