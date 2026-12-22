@@ -96,23 +96,23 @@ export function Tour() {
       <div className="absolute inset-0" aria-hidden="true" />
       {target ? (
         <div
-          className="pointer-events-none absolute rounded-xl shadow-[0_0_0_9999px_rgba(0,0,0,0.62)] ring-2 ring-signal transition-all duration-300 ease-out"
+          className="pointer-events-none absolute rounded-xl shadow-[0_0_0_9999px_rgba(5,8,22,0.66)] ring-2 ring-signal transition-all duration-300 ease-out"
           style={{ top: target.top, left: target.left, width: target.width, height: target.height }}
           aria-hidden="true"
         />
       ) : (
-        <div className="pointer-events-none absolute inset-0 bg-black/60" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-0 bg-[#050816]/60" aria-hidden="true" />
       )}
       <div
         ref={calloutRef}
-        className="absolute w-[min(320px,calc(100vw-24px))] rounded-xl border border-signal/50 bg-ink-850 p-4 text-ink-100 shadow-2xl shadow-black/60 transition-[top,left] duration-300 ease-out"
+        className="glass-menu absolute w-[min(320px,calc(100vw-24px))] rounded-2xl p-4 text-ink-100 transition-[top,left] duration-300 ease-out"
         style={placement.callout}
         data-side={placement.side}
       >
         {placement.side !== 'center' && placement.arrow && (
-          <span className={`absolute size-3 rotate-45 border-signal/50 bg-ink-850 ${ARROW_CLASS[placement.side]}`} style={placement.arrow} aria-hidden="true" />
+          <span className={`absolute size-3 rotate-45 border-signal/60 bg-[#151d42] ${ARROW_CLASS[placement.side]}`} style={placement.arrow} aria-hidden="true" />
         )}
-        <p className="text-[11px] font-medium tracking-wide text-signal tabular-nums">{t('tour.step', { n: index + 1, total: steps.length })}</p>
+        <p className="text-xs font-medium text-signal tabular-nums">{t('tour.step', { n: index + 1, total: steps.length })}</p>
         <h2 id="tour-title" className="mt-1 text-base font-semibold">
           {t(titleKey)}
         </h2>
@@ -131,7 +131,7 @@ export function Tour() {
               {t('tour.back')}
             </button>
           )}
-          <button ref={nextRef} type="button" onClick={() => go(1)} className="h-8 rounded-lg bg-signal px-3 text-sm font-semibold text-ink-950 hover:brightness-110" data-testid="tour-next">
+          <button ref={nextRef} type="button" onClick={() => go(1)} className="foil h-8 rounded-[10px] px-3 text-sm font-semibold" data-testid="tour-next">
             {last ? t('tour.done') : t('tour.next')}
           </button>
         </div>

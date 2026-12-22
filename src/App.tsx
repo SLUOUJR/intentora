@@ -12,6 +12,7 @@ import { EditorPage } from './ui/editor/EditorPage';
 import { WhatsNewDialog } from './ui/onboarding/WhatsNewDialog';
 import { ProjectsPage } from './ui/projects/ProjectsPage';
 import { PromptDialog } from './ui/PromptDialog';
+import { useLight } from './ui/shell/useLight';
 
 function NotFound() {
   const t = useT();
@@ -26,6 +27,7 @@ export function App() {
   const closeDialog = useUi((state) => state.close);
   const route = useRoute();
   useDocumentLocale();
+  useLight();
 
   useEffect(() => {
     void refresh();
@@ -36,7 +38,7 @@ export function App() {
     if (auth.status !== 'signedIn') useUi.setState({ dialog: null, returnTo: null, sheet: null });
   }, [auth.status]);
 
-  if (auth.status === 'loading') return <div className="h-full bg-ink-950" />;
+  if (auth.status === 'loading') return <div className="holo-backdrop h-full" />;
   if (auth.status === 'offline') return <OfflinePage onRetry={() => void refresh()} />;
   if (auth.status === 'setup') return <AuthPage mode="setup" />;
   if (auth.status === 'signedOut') return <AuthPage mode="login" />;

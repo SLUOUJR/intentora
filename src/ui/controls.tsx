@@ -1,13 +1,12 @@
 import { useId, type ReactNode } from 'react';
 
-const inputClass =
-  'w-full rounded-md border border-ink-700 bg-ink-900 px-2.5 py-1.5 text-sm text-ink-100 placeholder:text-ink-500 transition-colors hover:border-ink-600 focus:border-ink-400 focus:outline-none';
+const inputClass = 'field px-2.5 py-1.5 text-sm';
 
 export function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <section className="border-b border-ink-800 px-4 py-4 last:border-b-0">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold tracking-[0.08em] text-ink-400 uppercase">{title}</h3>
+        <h3 className="text-[13px] font-medium text-ink-200">{title}</h3>
         {action}
       </div>
       <div className="flex flex-col gap-3">{children}</div>
@@ -201,8 +200,8 @@ export function IconButton({
       disabled={disabled}
       data-testid={testId}
       onClick={onClick}
-      className={`grid size-9 shrink-0 place-items-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
-        active ? 'bg-ink-100 text-ink-950' : 'text-ink-300 hover:bg-ink-700 hover:text-ink-100'
+      className={`grid size-9 shrink-0 place-items-center rounded-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
+        active ? 'foil' : 'text-ink-300 hover:bg-ink-700 hover:text-ink-100'
       }`}
     >
       {children}
@@ -226,8 +225,8 @@ export function Button({
   disabled?: boolean;
 }) {
   const styles = {
-    primary: 'bg-ink-100 text-ink-950 hover:bg-white',
-    outline: 'border border-ink-600 text-ink-100 hover:border-ink-400 hover:bg-ink-800',
+    primary: 'foil font-semibold',
+    outline: 'border border-ink-600 bg-ink-850 text-ink-100 hover:border-ink-500 hover:bg-ink-700',
     ghost: 'text-ink-300 hover:bg-ink-800 hover:text-ink-100',
   } as const;
   return (
@@ -236,9 +235,43 @@ export function Button({
       data-testid={testId}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${styles[variant]}`}
+      className={`inline-flex h-9 items-center justify-center gap-2 rounded-[10px] px-3 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${styles[variant]}`}
     >
       {children}
     </button>
+  );
+}
+
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  testIdPrefix,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string; icon?: ReactNode }[];
+  onChange: (value: T) => void;
+  testIdPrefix?: string;
+}) {
+  return (
+    <div className="flex items-center gap-0.5 rounded-xl border border-ink-700 bg-black/20 p-0.5" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          aria-label={option.label}
+          data-testid={testIdPrefix && `${testIdPrefix}-${option.value}`}
+          onClick={() => onChange(option.value)}
+          className={`flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 text-sm transition-colors ${value === option.value ? 'lit' : 'text-ink-300 hover:text-ink-100'}`}
+        >
+          {option.icon}
+          <span className={option.icon ? 'hidden lg:inline' : undefined}>{option.label}</span>
+        </button>
+      ))}
+    </div>
   );
 }

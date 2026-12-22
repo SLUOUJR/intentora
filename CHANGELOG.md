@@ -6,6 +6,11 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 
 ### Added
 
+- Holographic glass theme across every screen, with a new sign-in page. Its colors, blur and opacity are CSS custom properties in `src/index.css`.
+- Device frames: desktop pages show in a browser window and mobile pages in a phone, with a guide at the end of the first screen. Switching device moves each element from one layout to the other.
+- The preview scrolls the page inside the device at its real screen size.
+- A live view of the other device in the side panel.
+- Automatic mobile layout: new pages rearrange themselves for the phone after every desktop edit, until something is moved on mobile. *Match desktop* turns it back on.
 - Accounts: a sign-in page backed by a built-in SQLite database that runs with the app. The first start creates the owner account; passwords are hashed with scrypt and sessions use HttpOnly, SameSite=Strict cookies.
 - Projects page to create, search, duplicate, export and delete projects. Projects are stored on the server, so they open on every device that signs in.
 - A project that was saved in the browser before this version is copied to the account on first sign-in; the browser copy is kept.
@@ -20,6 +25,8 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 - The app now runs as a Node server (`npm start`, or `start.cmd` / `start.sh`) that serves the built interface and the API; `npm run dev` runs both with hot reload.
 - On phones, the first tap on an element selects it and a swipe scrolls the canvas, so elements are no longer dragged by accident.
 - The example project fits the phone screen and passes the spec check.
+- Elements stay inside the site. Drawing, moving and resizing stop at its edges, a page grows when something is dropped below its end, and elements left outside by older versions are brought back in when the project opens.
+- Component labels show on hover only, and behavior marks sit inside their element.
 - Every dialog shares the same header with a close button and a footer layout that stays tidy on phones.
 - Numbers always use Latin digits, whatever the device language.
 

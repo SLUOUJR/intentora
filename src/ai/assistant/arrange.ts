@@ -1,61 +1,7 @@
-import { VIEWPORTS, fontSizeFor, type CanvasElement, type Frame, type Page, type Project } from '../../model/schema';
-import { buildLayoutTree, type LayoutNode } from '../../prompt/layout';
-import { fitCanvas, shiftBelow, textHeight } from './sections';
-
-const WIDTH = 390;
-const PADDING = 20;
-const GAP = 16;
-const MAX_MOBILE_TEXT = 36;
+import { VIEWPORTS, type CanvasElement, type Frame, type Page } from '../../model/schema';
+import { fitCanvas, shiftBelow } from './sections';
 
 const isWide = (frame: Frame) => frame.width >= 1300;
-
-// Rebuilds the mobile layout from the desktop one: a single column in reading
-// order, with readable type and touch-sized controls.
-export function arrangeMobile(project: Project, page: Page): number {
-  const place = (node: LayoutNode, x: number, y: number, width: number): number => {
-    const { element, frame, children } = node;
-    const isText = element.shape === 'text';
-    if (element.style.fontSize > MAX_MOBILE_TEXT) element.style.mobileFontSize = MAX_MOBILE_TEXT;
-    let height: number;
-    if (children.length > 0) {
-      const padding = isWide(frame) ? PADDING : GAP;
-      let cursor = y + (isWide(frame) ? 48 : GAP);
-      for (const child of children) {
-        // A picture drawn at the very top of a card stays attached to its edges.
-        const flush = child.element.shape === 'image' && !isWide(frame) && child.frame.width >= frame.width * 0.95;
-        cursor = place(child, flush ? x : x + padding, flush && child === children[0] ? y : cursor, flush ? width : width - padding * 2) + GAP;
-      }
-      height = cursor - GAP - y + (isWide(frame) ? 48 : GAP);
-    } else if (isText) height = textHeight(element.text || ' ', width, fontSizeFor(element.style, 'mobile'));
-    else if (element.shape === 'image') height = Math.min(320, Math.round((frame.height / Math.max(frame.width, 1)) * width));
-    else if (element.shape === 'line') height = Math.max(1, Math.min(frame.height, 4));
-    else if (element.component === 'button' || (element.component === 'input' && frame.height <= 90)) height = 52;
-    else if (element.component === 'navbar') height = 64;
-    else height = Math.max(Math.min(frame.height, 480), element.text ? textHeight(element.text, width - 24, fontSizeFor(element.style, 'mobile')) + 24 : 0);
-    element.frames.mobile = { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
-    return y + height;
-  };
-
-  let y = 0;
-  let moved = 0;
-  const popups: CanvasElement[] = [];
-  for (const node of buildLayoutTree(page, 'desktop', project.siteDirection)) {
-    // Popups float above the page, so they do not take part in the column.
-    if (node.element.component === 'modal' || node.element.behavior.appear.trigger === 'afterDelay') {
-      popups.push(node.element);
-      continue;
-    }
-    const wide = isWide(node.frame);
-    y = place(node, wide ? 0 : PADDING, y + (wide || y === 0 ? 0 : GAP), wide ? WIDTH : WIDTH - PADDING * 2);
-    moved += 1;
-  }
-  for (const element of popups) {
-    const frame = element.frames.mobile;
-    if (frame) element.frames.mobile = { ...frame, x: PADDING, width: Math.min(frame.width, WIDTH - PADDING * 2) };
-  }
-  fitCanvas(page);
-  return moved;
-}
 
 export interface Block {
   root: CanvasElement;

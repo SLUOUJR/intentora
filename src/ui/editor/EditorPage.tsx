@@ -66,7 +66,7 @@ export function EditorPage({ projectId }: { projectId: string }) {
 
   if (load.status !== 'ready') {
     return (
-      <div className="grid h-full place-items-center bg-ink-950 px-6 text-center">
+      <div className="holo-backdrop grid h-full place-items-center px-6 text-center">
         {load.status === 'loading' ? (
           <p className="flex items-center gap-3 text-sm text-ink-400" aria-busy="true">
             <span className="size-4 animate-spin rounded-full border-2 border-ink-700 border-t-ink-300" aria-hidden="true" />
@@ -92,9 +92,9 @@ export function EditorPage({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="holo-backdrop flex h-full flex-col md:gap-2.5 md:p-2.5">
       <TopBar saveStatus={saveStatus} compact={compact} />
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 gap-2.5">
         {!compact && <Sidebar />}
         <main className="relative min-w-0 flex-1" data-tour="canvas">
           <Toolbar />

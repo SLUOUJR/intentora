@@ -96,7 +96,8 @@ export function createPage(name: string, path: string): Page {
     name,
     path,
     purpose: '',
-    canvasHeight: { desktop: 1600, mobile: 2400 },
+    canvasHeight: { desktop: 1600, mobile: 844 },
+    mobileLayout: 'auto',
     elements: [],
   };
 }

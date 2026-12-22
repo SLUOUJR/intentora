@@ -13,7 +13,7 @@ export function siteLocale(project: Project): SiteLocale {
   return project.siteLanguage.toLowerCase().startsWith('ar') ? 'ar' : 'en';
 }
 
-export function textHeight(text: string, width: number, fontSize: number): number {
+function textHeight(text: string, width: number, fontSize: number): number {
   const perLine = Math.max(1, Math.floor(width / (fontSize * 0.56)));
   const lines = text.split('\n').reduce((total, line) => total + Math.max(1, Math.ceil(line.length / perLine)), 0);
   return Math.ceil(lines * fontSize * 1.25) + 4;

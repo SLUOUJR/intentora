@@ -8,7 +8,7 @@ import type { SaveStatus } from '../persistence/useAutosave';
 import { checkProject } from '../quality/check';
 import { useEditor } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
-import { Button } from './controls';
+import { Button, Segmented } from './controls';
 import { icons } from './icons';
 import { Sheet } from './mobile/Sheet';
 import { AccountMenu } from './shell/AccountMenu';
@@ -23,26 +23,7 @@ function ViewportSwitch() {
     { value: 'desktop', label: t('topbar.desktop'), icon: icons.desktop },
     { value: 'mobile', label: t('topbar.mobile'), icon: icons.mobile },
   ];
-  return (
-    <div className="flex items-center gap-0.5 rounded-lg border border-ink-700 bg-ink-900 p-0.5" role="radiogroup" aria-label={t('topbar.viewport')}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={viewport === option.value}
-          data-testid={`viewport-${option.value}`}
-          onClick={() => setViewport(option.value)}
-          className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm transition-colors ${
-            viewport === option.value ? 'bg-ink-100 text-ink-950' : 'text-ink-300 hover:text-ink-100'
-          }`}
-        >
-          {option.icon}
-          <span className="hidden lg:inline">{option.label}</span>
-        </button>
-      ))}
-    </div>
-  );
+  return <Segmented label={t('topbar.viewport')} value={viewport} options={options} onChange={setViewport} testIdPrefix="viewport" />;
 }
 
 function MenuItem({ icon, label, onClick, testId, badge }: { icon: ReactNode; label: string; onClick: () => void; testId?: string; badge?: ReactNode }) {
@@ -115,7 +96,7 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
   const saveLabel = saveStatus === 'saving' ? t('topbar.saving') : saveStatus === 'error' ? t('topbar.saveFailed') : t('topbar.saved');
 
   return (
-    <header className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-ink-800 bg-ink-900 px-3 sm:px-4 max-md:gap-2">
+    <header className="glass z-40 flex h-14 shrink-0 items-center gap-3 px-3 max-md:gap-2 max-md:before:hidden md:rounded-[20px]">
       <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
         <Brand compact />
         <nav aria-label={t('projects.title')} className="flex min-w-0 items-center gap-1.5 text-sm">
@@ -158,7 +139,7 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
           <button type="button" onClick={() => open('build')} data-testid="build" data-tour="build" aria-label={t('topbar.build')} className="grid size-9 place-items-center rounded-lg text-signal hover:bg-ink-800">
             {icons.hammer}
           </button>
-          <button type="button" onClick={() => open('prompt')} data-testid="generate" data-tour="generate" aria-label={t('topbar.generate')} className="grid size-9 place-items-center rounded-lg bg-ink-100 text-ink-950">
+          <button type="button" onClick={() => open('prompt')} data-testid="generate" data-tour="generate" aria-label={t('topbar.generate')} className="foil grid size-9 place-items-center rounded-[10px]">
             {icons.sparkle}
           </button>
           <button

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { limitMove, settleProject } from '../model/bounds';
 import { createElement, createId, createPage, createProject, deriveFrame, slugify } from '../model/factory';
 import type { CanvasElement, Frame, Page, Project, ShapeKind, Viewport } from '../model/schema';
 
@@ -49,6 +50,9 @@ interface EditorState {
   ungroupSelected: () => void;
   reorder: (id: string, direction: 'forward' | 'backward') => void;
 
+  // Rebuilds the mobile layout from desktop and keeps it following desktop edits.
+  matchDesktop: () => void;
+
   addPage: (name: string) => void;
   deletePage: (pageId: string) => void;
 }
@@ -92,8 +96,11 @@ export const useEditor = create<EditorState>((set, get) => {
     dismissedSuggestions: [],
     history: emptyHistory(),
 
-    loadProject: (project) =>
-      set({ project, activePageId: findPage(project, '').id, selectedIds: [], history: emptyHistory(), dismissedSuggestions: [] }),
+    loadProject: (source) => {
+      const project = structuredClone(source);
+      settleProject(project);
+      set({ project, activePageId: findPage(project, '').id, selectedIds: [], history: emptyHistory(), dismissedSuggestions: [] });
+    },
 
     resetProject: () => get().loadProject(createProject('Untitled project')),
 
@@ -101,6 +108,8 @@ export const useEditor = create<EditorState>((set, get) => {
       const { project, history } = get();
       const draft = structuredClone(project);
       recipe(draft);
+      // Every edit passes here, so no tool can leave an element outside the site.
+      settleProject(draft);
       draft.updatedAt = new Date().toISOString();
       const now = Date.now();
       const coalesce = coalesceKey !== undefined && coalesceKey === history.lastKey && now - history.lastAt < COALESCE_WINDOW_MS;
@@ -155,7 +164,9 @@ export const useEditor = create<EditorState>((set, get) => {
       const { viewport, project } = get();
       const element = createElement(shape, frame, viewport, project.tokens);
       get().mutate((draft) => {
-        activePage(draft).elements.push(element);
+        const page = activePage(draft);
+        if (viewport === 'mobile') page.mobileLayout = 'custom';
+        page.elements.push(element);
       });
       set({ selectedIds: [element.id], tool: 'select' });
     },
@@ -169,19 +180,24 @@ export const useEditor = create<EditorState>((set, get) => {
     moveElements: (ids, dx, dy) => {
       const { viewport } = get();
       get().mutate((draft) => {
-        for (const element of activePage(draft).elements) {
-          const frame = element.frames[viewport];
-          if (frame && ids.includes(element.id)) {
-            frame.x = Math.round(frame.x + dx);
-            frame.y = Math.round(frame.y + dy);
-          }
+        const page = activePage(draft);
+        if (viewport === 'mobile') page.mobileLayout = 'custom';
+        const frames = page.elements.flatMap((element) => (ids.includes(element.id) ? [element.frames[viewport]] : [])).filter((frame) => frame !== null);
+        const move = limitMove(frames, dx, dy, viewport);
+        for (const frame of frames) {
+          frame.x = Math.round(frame.x + move.dx);
+          frame.y = Math.round(frame.y + move.dy);
         }
       });
     },
 
     setFrame: (id, frame) => {
       const { viewport } = get();
-      get().updateElement(id, (element) => {
+      get().mutate((draft) => {
+        const page = activePage(draft);
+        const element = page.elements.find((candidate) => candidate.id === id);
+        if (!element) return;
+        if (viewport === 'mobile') page.mobileLayout = 'custom';
         element.frames[viewport] = frame;
       });
     },
@@ -259,6 +275,11 @@ export const useEditor = create<EditorState>((set, get) => {
         if (index < 0 || target < 0 || target >= elements.length) return;
         const [moved] = elements.splice(index, 1);
         if (moved) elements.splice(target, 0, moved);
+      }),
+
+    matchDesktop: () =>
+      get().mutate((draft) => {
+        activePage(draft).mobileLayout = 'auto';
       }),
 
     addPage: (name) => {

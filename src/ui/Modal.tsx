@@ -31,7 +31,7 @@ export function Modal({
       }}
       aria-labelledby={labelledBy}
       data-testid={testId}
-      className={`m-auto flex flex-col overflow-hidden rounded-2xl border border-ink-700 bg-ink-900 p-0 text-ink-100 shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0 ${className}`}
+      className={`glass-strong m-auto flex flex-col overflow-hidden rounded-[22px] p-0 text-ink-100 backdrop:bg-[#050816]/55 backdrop:backdrop-blur-[6px] max-md:h-full max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:before:hidden ${className}`}
     >
       {children}
     </dialog>

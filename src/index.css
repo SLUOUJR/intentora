@@ -1,20 +1,48 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/readex-pro/index.css';
 
+/*
+  Holographic glass. Two materials: smoked glass for every surface, and foil for
+  the one primary action and the active tool. The ink scale is translucent
+  white above 900 so borders and hovers sit on glass; 950 stays opaque.
+  Everything themable is a custom property on :root.
+*/
 @theme {
-  --font-sans: 'Inter', 'Segoe UI', 'Noto Sans Arabic', 'Noto Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Readex Pro Variable', 'Segoe UI', 'Noto Sans Arabic', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
-  --color-ink-950: #050506;
-  --color-ink-900: #0b0b0d;
-  --color-ink-850: #111114;
-  --color-ink-800: #17171b;
-  --color-ink-700: #222228;
-  --color-ink-600: #2e2e36;
-  --color-ink-500: #4a4a55;
-  --color-ink-400: #75757f;
-  --color-ink-300: #a3a3ad;
-  --color-ink-200: #d4d4da;
-  --color-ink-100: #f2f2f4;
-  --color-signal: #f5b544;
+
+  --color-ink-950: #0a1026;
+  --color-ink-900: rgb(16 24 54 / 0.55);
+  --color-ink-850: rgb(255 255 255 / 0.05);
+  --color-ink-800: rgb(255 255 255 / 0.08);
+  --color-ink-700: rgb(255 255 255 / 0.13);
+  --color-ink-600: rgb(255 255 255 / 0.22);
+  --color-ink-500: #8390b3;
+  --color-ink-400: #9ba7c7;
+  --color-ink-300: #bcc6df;
+  --color-ink-200: #dbe2f2;
+  --color-ink-100: #f5f8ff;
+  --color-signal: var(--holo-sky);
+}
+
+:root {
+  --holo-mint: #7df3dc;
+  --holo-sky: #86d3ff;
+  --holo-iris: #b9a8ff;
+  --holo-rose: #ffa6d8;
+  --holo-sun: #ffe2a0;
+
+  --backdrop: #0a1026;
+  --glass-tint: 14 21 50;
+  --glass-opacity: 0.58;
+  --glass-blur: 22px;
+  --holo-strength: 1;
+
+  /* Where the light falls, 0 to 1. Updated from the pointer by useLight. */
+  --light-x: 0.3;
+  --light-y: 0.1;
+
+  --foil: linear-gradient(112deg, #f3fbff, var(--holo-mint), #e6f6ff, var(--holo-sky), var(--holo-iris), #fbeffc, var(--holo-rose), var(--holo-sun), #f3fbff);
 }
 
 @layer base {
@@ -24,21 +52,29 @@
     height: 100%;
   }
 
+  html {
+    background: var(--backdrop);
+  }
+
   body {
     margin: 0;
-    background: var(--color-ink-950);
     color: var(--color-ink-100);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-signal);
+    outline: 2px solid var(--holo-sky);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: color-mix(in oklab, var(--color-signal) 35%, transparent);
+    background: color-mix(in oklab, var(--holo-iris) 45%, transparent);
+  }
+
+  select option {
+    background: var(--backdrop);
+    color: var(--color-ink-100);
   }
 
   input[type='color'] {
@@ -54,7 +90,7 @@
   }
   input[type='color']::-webkit-color-swatch {
     border: 1px solid var(--color-ink-600);
-    border-radius: 6px;
+    border-radius: 8px;
   }
 
   * {
@@ -68,6 +104,196 @@
     *::after {
       transition-duration: 0ms !important;
       animation-duration: 0ms !important;
+      animation-delay: 0ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* The light behind the glass, with the fine grating of a hologram over it. */
+  .holo-backdrop {
+    position: relative;
+    isolation: isolate;
+    background: var(--backdrop);
+  }
+  .holo-backdrop::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--holo-strength);
+    background:
+      repeating-linear-gradient(112deg, rgb(255 255 255 / 0.022) 0 1px, transparent 1px 5px),
+      radial-gradient(58% 72% at 4% -8%, color-mix(in oklab, var(--holo-mint) 34%, transparent), transparent 70%),
+      radial-gradient(50% 64% at 100% 0%, color-mix(in oklab, var(--holo-iris) 40%, transparent), transparent 70%),
+      radial-gradient(56% 60% at 92% 108%, color-mix(in oklab, var(--holo-rose) 28%, transparent), transparent 70%),
+      radial-gradient(60% 60% at 10% 112%, color-mix(in oklab, var(--holo-sky) 32%, transparent), transparent 70%);
+  }
+
+  /* Glass: tinted, blurred, with a rim that picks up the spectrum where the light hits. */
+  .glass,
+  .glass-strong,
+  .glass-menu {
+    position: relative;
+    background:
+      linear-gradient(165deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02) 34%, rgb(255 255 255 / 0.04)),
+      rgb(var(--glass-tint) / var(--glass-opacity));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 18px 50px -18px rgb(2 5 20 / 0.7);
+  }
+  .glass::before,
+  .glass-strong::before,
+  .glass-menu::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background:
+      radial-gradient(70% 90% at calc(var(--light-x) * 100%) calc(var(--light-y) * 100%), rgb(255 255 255 / 0.55), transparent 70%),
+      linear-gradient(
+        calc(112deg + var(--light-x) * 70deg),
+        color-mix(in oklab, var(--holo-mint) 60%, transparent),
+        rgb(255 255 255 / 0.12) 28%,
+        color-mix(in oklab, var(--holo-iris) 55%, transparent) 55%,
+        rgb(255 255 255 / 0.1) 72%,
+        color-mix(in oklab, var(--holo-rose) 60%, transparent)
+      );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+  /* For glass that floats over the site, which can be any color: dimmed so text stays readable. */
+  .glass-strong {
+    background:
+      linear-gradient(165deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.02) 30%),
+      rgb(var(--glass-tint) / max(var(--glass-opacity), 0.72));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.7) brightness(0.45);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.7) brightness(0.45);
+  }
+  /* Menus open from inside other glass, where a backdrop blur cannot see the page. */
+  .glass-menu {
+    background:
+      linear-gradient(165deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.04) 40%),
+      rgb(var(--glass-tint) / 0.97);
+  }
+
+  .foil {
+    color: var(--color-ink-950);
+    background-image: var(--foil);
+    background-size: 280% 100%;
+    background-position: calc(var(--light-x) * 100%) 50%;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      inset 0 -1px 0 rgb(10 16 38 / 0.18),
+      0 6px 22px -8px color-mix(in oklab, var(--holo-iris) 70%, transparent);
+  }
+  .foil:hover {
+    filter: brightness(1.05) saturate(1.15);
+  }
+  .foil:active {
+    transform: translateY(1px);
+  }
+
+  .foil-ink {
+    color: transparent;
+    background-image: linear-gradient(112deg, var(--holo-mint), var(--holo-sky), var(--holo-iris), var(--holo-rose), var(--holo-sun));
+    background-size: 220% 100%;
+    background-position: calc(var(--light-x) * 100%) 50%;
+    background-clip: text;
+  }
+
+  .field {
+    width: 100%;
+    border: 1px solid var(--color-ink-700);
+    border-radius: 10px;
+    background: rgb(4 8 26 / 0.38);
+    color: var(--color-ink-100);
+    transition:
+      border-color 150ms,
+      box-shadow 150ms;
+  }
+  .field::placeholder {
+    color: var(--color-ink-500);
+  }
+  .field:hover {
+    border-color: var(--color-ink-600);
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--holo-sky);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--holo-sky) 24%, transparent);
+  }
+
+  /* Selected segment, tab or row: lit glass, never foil. */
+  .lit {
+    color: var(--color-ink-100);
+    background: linear-gradient(170deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.09));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass,
+    .glass-strong {
+      background: rgb(var(--glass-tint));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}
+
+@layer components {
+  .holo-scene {
+    height: min(500px, 56vh);
+    display: grid;
+    place-items: center;
+    perspective: 1500px;
+  }
+  .holo-stack {
+    --lean: -32deg;
+    position: relative;
+    width: 300px;
+    height: 380px;
+    transform-style: preserve-3d;
+    transform: rotateX(calc(52deg - var(--light-y) * 8deg)) rotateZ(calc(var(--lean) + (var(--light-x) - 0.5) * 14deg));
+    transition: transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .holo-stack-rtl {
+    --lean: 32deg;
+  }
+  .holo-sheet {
+    border: 1px solid rgb(255 255 255 / 0.32);
+    background: linear-gradient(150deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.03) 55%, rgb(255 255 255 / 0.1));
+    transform: translateZ(var(--lift));
+    animation: holo-part 1100ms cubic-bezier(0.16, 1, 0.3, 1) 150ms backwards;
+  }
+  .holo-sheet-1 {
+    --lift: -110px;
+    border-color: color-mix(in oklab, var(--holo-mint) 70%, transparent);
+    box-shadow: 0 0 90px -10px color-mix(in oklab, var(--holo-mint) 55%, transparent);
+  }
+  .holo-sheet-2 {
+    --lift: 20px;
+    border-color: color-mix(in oklab, var(--holo-iris) 80%, transparent);
+    background: linear-gradient(150deg, color-mix(in oklab, var(--holo-iris) 20%, transparent), transparent 60%);
+  }
+  .holo-sheet-3 {
+    --lift: 150px;
+    border-color: color-mix(in oklab, var(--holo-rose) 80%, transparent);
+    background: linear-gradient(150deg, color-mix(in oklab, var(--holo-rose) 22%, transparent), color-mix(in oklab, var(--holo-sun) 7%, transparent));
+  }
+  @keyframes holo-part {
+    from {
+      transform: translateZ(0);
+      opacity: 0;
     }
   }
 }

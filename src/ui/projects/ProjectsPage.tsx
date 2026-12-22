@@ -51,7 +51,7 @@ function ProjectMenu({ project, onDuplicate, onExport, onDelete }: { project: Pr
         {icons.menu}
       </button>
       {open && (
-        <div role="menu" className="absolute end-0 top-9 z-20 w-56 rounded-lg border border-ink-700 bg-ink-850 p-1.5 shadow-2xl shadow-black/60">
+        <div role="menu" className="glass-menu absolute end-0 top-9 z-20 w-56 rounded-2xl p-1.5">
           {confirming ? (
             <div className="p-2">
               <p className="text-sm text-ink-200" dir="auto">
@@ -207,8 +207,8 @@ export function ProjectsPage() {
   }, [load, query]);
 
   return (
-    <div className="flex h-full flex-col bg-ink-950">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-ink-800 bg-ink-900 px-4 sm:px-6">
+    <div className="holo-backdrop flex h-full flex-col">
+      <header className="glass z-30 mx-3 mt-3 flex h-14 shrink-0 items-center gap-3 rounded-[20px] px-3 sm:px-4">
         <Brand />
         <span className="text-ink-600" aria-hidden="true">/</span>
         <span className="text-sm text-ink-200">{t('projects.title')}</span>
@@ -232,7 +232,7 @@ export function ProjectsPage() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={t('projects.search')}
-                  className="h-9 w-full rounded-md border border-ink-700 bg-ink-900 ps-9 pe-3 text-sm placeholder:text-ink-500 hover:border-ink-600 focus:border-ink-400 focus:outline-none"
+                  className="field h-9 ps-9 pe-3 text-sm"
                   data-testid="project-search"
                   type="search"
                 />
@@ -264,13 +264,13 @@ export function ProjectsPage() {
           {load.status === 'loading' && (
             <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
               {[0, 1, 2].map((index) => (
-                <div key={index} className="h-64 animate-pulse rounded-xl border border-ink-800 bg-ink-900" />
+                <div key={index} className="glass h-64 animate-pulse rounded-[20px]" />
               ))}
             </div>
           )}
 
           {load.status === 'error' && (
-            <div className="mt-8 rounded-xl border border-ink-800 bg-ink-900 p-8 text-center">
+            <div className="mt-8 glass rounded-[20px] p-8 text-center">
               <p className="text-sm text-ink-300">{t('projects.loadFailed')}</p>
               <div className="mt-4 flex justify-center">
                 <Button variant="outline" onClick={() => void refresh()}>
@@ -282,13 +282,13 @@ export function ProjectsPage() {
 
           {load.status === 'ready' && load.projects.length === 0 && (
             <div className="mt-8 grid gap-4 sm:grid-cols-2" data-testid="projects-empty">
-              <button type="button" disabled={creating} onClick={() => void create(createProject(t('projects.untitled')))} className="group flex flex-col items-start gap-3 rounded-xl border border-dashed border-ink-700 bg-ink-900/40 p-6 text-start transition-colors hover:border-ink-500 hover:bg-ink-900">
-                <span className="grid size-10 place-items-center rounded-lg border border-ink-700 bg-ink-850 text-ink-200">{icons.plus}</span>
+              <button type="button" disabled={creating} onClick={() => void create(createProject(t('projects.untitled')))} className="flex flex-col items-start gap-3 rounded-[20px] border border-dashed border-ink-600 p-6 text-start transition-colors hover:border-ink-400 hover:bg-ink-850">
+                <span className="grid size-10 place-items-center rounded-xl border border-ink-700 bg-ink-850 text-ink-200">{icons.plus}</span>
                 <span className="text-base font-semibold">{t('projects.newBlank')}</span>
                 <span className="text-sm text-ink-400">{t('projects.newBlankBody')}</span>
               </button>
-              <button type="button" disabled={creating} onClick={() => void create(createSampleProject())} className="group flex flex-col items-start gap-3 rounded-xl border border-ink-700 bg-ink-900 p-6 text-start transition-colors hover:border-ink-500" data-testid="new-sample">
-                <span className="grid size-10 place-items-center rounded-lg border border-signal/40 bg-signal/10 text-signal">{icons.sparkle}</span>
+              <button type="button" disabled={creating} onClick={() => void create(createSampleProject())} className="glass flex flex-col items-start gap-3 rounded-[20px] p-6 text-start hover:brightness-110" data-testid="new-sample">
+                <span className="grid size-10 place-items-center foil rounded-xl">{icons.sparkle}</span>
                 <span className="text-base font-semibold">{t('projects.newSample')}</span>
                 <span className="text-sm text-ink-400">{t('projects.newSampleBody')}</span>
               </button>
@@ -302,21 +302,19 @@ export function ProjectsPage() {
               ) : (
                 <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="project-list">
                   {visible.map((project) => (
-                    <li key={project.id} className="group relative flex flex-col rounded-xl border border-ink-800 bg-ink-900 transition-colors hover:border-ink-600">
+                    <li key={project.id} className="group glass flex flex-col rounded-[20px] has-[[aria-expanded=true]]:z-10">
                       <a
                         href={`/p/${project.id}`}
                         onClick={(event) => {
                           event.preventDefault();
                           navigate({ name: 'editor', projectId: project.id });
                         }}
-                        className="block aspect-[16/9] overflow-hidden rounded-t-[11px] border-b border-ink-800 bg-ink-950"
+                        className="block aspect-[16/10] overflow-hidden rounded-t-[20px] px-3 pt-3"
                         aria-label={project.name}
                         data-testid="project-card"
                       >
-                        <span className="block h-full w-full p-3 transition-transform duration-300 group-hover:scale-[1.02]">
-                          <span className="block h-full w-full overflow-hidden rounded-md ring-1 ring-ink-800">
-                            <ProjectThumbnail thumbnail={project.thumbnail} />
-                          </span>
+                        <span className="block h-full w-full overflow-hidden rounded-xl ring-1 ring-ink-700">
+                          <ProjectThumbnail thumbnail={project.thumbnail} />
                         </span>
                       </a>
                       <div className="flex items-start gap-2 px-4 py-3">
@@ -324,8 +322,9 @@ export function ProjectsPage() {
                           <p className="truncate text-sm font-medium">
                             <bdi>{project.name}</bdi>
                           </p>
-                          <p className="mt-0.5 truncate text-xs text-ink-400">
-                            {t('projects.meta', { pages: project.pageCount, elements: project.elementCount })} · {formatRelativeTime(locale, new Date(project.updatedAt))}
+                          <p className="mt-0.5 flex gap-3 text-xs text-ink-400">
+                            <span className="truncate">{t('projects.meta', { pages: project.pageCount, elements: project.elementCount })}</span>
+                            <span className="ms-auto shrink-0">{formatRelativeTime(locale, new Date(project.updatedAt))}</span>
                           </p>
                         </div>
                         <ProjectMenu project={project} onDuplicate={() => void duplicate(project)} onExport={() => void exportProject(project)} onDelete={() => void remove(project)} />
@@ -333,7 +332,7 @@ export function ProjectsPage() {
                     </li>
                   ))}
                   <li>
-                    <button type="button" disabled={creating} onClick={() => void create(createSampleProject())} className="flex h-full min-h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-ink-800 text-sm text-ink-400 transition-colors hover:border-ink-600 hover:text-ink-200" data-testid="new-sample">
+                    <button type="button" disabled={creating} onClick={() => void create(createSampleProject())} className="flex h-full min-h-40 w-full flex-col items-center justify-center gap-2 rounded-[20px] border border-dashed border-ink-600 text-sm text-ink-300 transition-colors hover:border-ink-400 hover:text-ink-200" data-testid="new-sample">
                       {icons.sparkle}
                       {t('projects.newSample')}
                     </button>

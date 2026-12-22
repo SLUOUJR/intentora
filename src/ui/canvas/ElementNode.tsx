@@ -2,11 +2,10 @@ import Konva from 'konva';
 import { useEffect, useRef, useState } from 'react';
 import { Circle, Group, Image as KonvaImage, Label, Line, Rect, Tag, Text } from 'react-konva';
 import type { Animation, CanvasElement, DesignTokens, Frame } from '../../model/schema';
+import { GUIDE, HOLO_STOPS, PLACEHOLDER_STROKE, SHELL, SHELL_INSET, UI_FONT } from './theme';
 
-const PLACEHOLDER_STROKE = '#4a4a55';
-const LABEL_COLOR = '#75757f';
-const SIGNAL = '#f5b544';
 const LINE_HIT_PADDING = 6;
+const MARK_INSET = 12;
 const ENTRANCE_OFFSET = 32;
 const GHOST_OPACITY = 0.15;
 
@@ -152,6 +151,8 @@ interface ElementNodeProps {
   tokens: DesignTokens;
   direction: 'ltr' | 'rtl';
   uiDirection: 'ltr' | 'rtl';
+  zoom: number;
+  selected: boolean;
   componentLabel: string | null;
   hasBehavior: boolean;
   draggable: boolean;
@@ -172,6 +173,8 @@ export function ElementNode({
   tokens,
   direction,
   uiDirection,
+  zoom,
+  selected,
   componentLabel,
   hasBehavior,
   draggable,
@@ -197,8 +200,8 @@ export function ElementNode({
   };
 
   const handleHover = (entering: boolean) => {
-    if (!previewing) return;
     setHovered(entering);
+    if (!previewing) return;
     const target = groupRef.current;
     const stage = target?.getStage();
     if (stage) stage.container().style.cursor = entering && click.action !== 'none' ? 'pointer' : '';
@@ -222,6 +225,10 @@ export function ElementNode({
     }
     preview.onAction(element);
   };
+  const px = 1 / zoom;
+  // Marks sit inside the element so nothing spills over the edge of the site.
+  const labelInside = frame.y * zoom < 20;
+  const markInset = Math.min(MARK_INSET * px, frame.width / 2);
   const { style } = element;
   const isLine = element.shape === 'line';
   const fontFamily = `${fontSize >= 28 ? tokens.fonts.heading : tokens.fonts.body}, Inter, 'Noto Sans Arabic', system-ui, sans-serif`;
@@ -282,7 +289,7 @@ export function ElementNode({
           <KonvaImage image={image} width={frame.width} height={frame.height} crop={coverCrop(image, frame)} cornerRadius={style.radius} listening={false} />
         ) : (
           <>
-            <Rect width={frame.width} height={frame.height} fill="#141418" stroke={style.stroke ?? PLACEHOLDER_STROKE} strokeWidth={1} cornerRadius={style.radius} listening={false} />
+            <Rect width={frame.width} height={frame.height} fill={tokens.colors.surface} stroke={style.stroke ?? PLACEHOLDER_STROKE} strokeWidth={1} cornerRadius={style.radius} listening={false} />
             <Line points={[0, 0, frame.width, frame.height]} stroke={PLACEHOLDER_STROKE} strokeWidth={1} listening={false} />
             <Line points={[frame.width, 0, 0, frame.height]} stroke={PLACEHOLDER_STROKE} strokeWidth={1} listening={false} />
           </>
@@ -327,34 +334,41 @@ export function ElementNode({
       )}
       {previewing && hovered && hover.effect === 'showTooltip' && (
         <Label y={-32} listening={false}>
-          <Tag fill="#f2f2f4" cornerRadius={4} />
+          <Tag fill="#f5f8ff" cornerRadius={4} />
           <Text
             text={hover.note || element.name || element.text}
             padding={6}
             fontSize={13}
-            fill="#0b0b0d"
-            fontFamily="Inter, 'Noto Sans Arabic', system-ui, sans-serif"
+            fill={SHELL_INSET}
+            fontFamily={UI_FONT}
             direction={direction}
           />
         </Label>
       )}
 
-      {componentLabel && !previewing && (
-        <Text
-          text={componentLabel}
-          y={-15}
-          x={direction === 'rtl' ? frame.width - 200 : 0}
-          width={200}
-          align={direction === 'rtl' ? 'right' : 'left'}
-          fontSize={11}
-          direction={uiDirection}
-          fontFamily="Inter, 'Noto Sans Arabic', system-ui, sans-serif"
-          fill={LABEL_COLOR}
+      {!previewing && hovered && !selected && <Rect width={frame.width} height={frame.height} stroke={GUIDE} strokeWidth={1.5 * px} listening={false} />}
+
+      {/* Not while selected: the label would stretch the resize box, which measures the whole group. */}
+      {componentLabel && !previewing && hovered && !selected && (
+        <Label x={labelInside && direction === 'rtl' ? MARK_INSET * 2 * px : 0} y={labelInside ? 0 : -20 * px} listening={false}>
+          <Tag fill={SHELL} cornerRadius={5 * px} />
+          <Text text={componentLabel} padding={4 * px} fontSize={11 * px} direction={uiDirection} fontFamily={UI_FONT} fill="#f5f8ff" />
+        </Label>
+      )}
+
+      {hasBehavior && !previewing && (
+        <Circle
+          x={direction === 'rtl' ? markInset : frame.width - markInset}
+          y={Math.min(MARK_INSET * px, frame.height / 2)}
+          radius={5 * px}
+          stroke={SHELL_INSET}
+          strokeWidth={1.5 * px}
+          fillLinearGradientStartPoint={{ x: -5 * px, y: -5 * px }}
+          fillLinearGradientEndPoint={{ x: 5 * px, y: 5 * px }}
+          fillLinearGradientColorStops={HOLO_STOPS}
           listening={false}
         />
       )}
-
-      {hasBehavior && !previewing && <Circle x={direction === 'rtl' ? 0 : frame.width} y={0} radius={5} fill={SIGNAL} stroke="#0b0b0d" strokeWidth={2} listening={false} />}
     </Group>
   );
 }

@@ -1,12 +1,12 @@
 // Shared rules for every compiled site. Lengths use --u, the size of one design
 // pixel: the sketch scales with the screen and keeps its exact proportions.
 export const SITE_STYLES = `*,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:96px}
 body{margin:0;background:var(--color-background);color:var(--color-text);font-family:var(--font-body);line-height:1.25;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
 .page{container-type:inline-size;overflow-x:clip;min-height:100vh}
 .page>*{--u:calc(min(100cqw,1440px)/1440);--gap:calc((100cqw - min(100cqw,1440px))/2)}
-.stage{position:relative;width:calc(1440*var(--u));margin-inline:auto}
+.stage{position:relative;isolation:isolate;width:calc(1440*var(--u));margin-inline:auto}
 .el{position:absolute;margin:0;padding:0;border:0 solid transparent;background:none;color:inherit;font:inherit;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
 .s-text{display:block;height:auto!important;text-align:start}
 .s-rect>.t{padding:calc(12*var(--u))}
@@ -25,7 +25,7 @@ ul.t{list-style:none;display:grid;gap:.6em;width:100%;text-align:start}
 .c-input [aria-invalid=true]{border-color:#e5484d}
 .field-note{position:absolute;inset-inline-start:0;top:100%;font-size:12px;color:#e5484d;padding-top:2px;text-align:start}
 .c-navbar{display:flex;align-items:center;justify-content:space-between;gap:1.5em;padding-inline:calc(var(--gap)*var(--bleed,0) + 32*var(--u))}
-.is-sticky{position:sticky!important;top:0;z-index:60;backdrop-filter:blur(14px)}
+.is-sticky{position:sticky!important;top:0;z-index:60!important;backdrop-filter:blur(14px)}
 .brand{font-family:var(--font-heading);font-weight:700;font-size:1.15em;color:inherit;text-decoration:none;white-space:nowrap}
 .links{display:flex;gap:1.8em}
 .links a,.links span{color:inherit;text-decoration:none;opacity:.82}

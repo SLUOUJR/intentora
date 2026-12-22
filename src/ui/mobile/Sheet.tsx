@@ -20,15 +20,15 @@ export function Sheet({ title, onClose, testId, children }: { title: string; onC
   // the bottom navigation.
   return createPortal(
     <div className="fixed inset-x-0 top-14 bottom-16 z-30 flex flex-col justify-end">
-      <button type="button" aria-label={t('mobile.close')} className="min-h-[25vh] flex-1 cursor-default bg-black/40" onClick={onClose} />
+      <button type="button" aria-label={t('mobile.close')} className="min-h-[25vh] flex-1 cursor-default bg-[#050816]/45" onClick={onClose} />
       <section
         role="dialog"
         aria-label={title}
         data-testid={testId}
-        className="flex max-h-[68vh] min-h-[38vh] flex-col overflow-hidden rounded-t-2xl border-t border-ink-700 bg-ink-900 shadow-[0_-20px_40px_rgba(0,0,0,0.5)]"
+        className="flex max-h-[68vh] min-h-[38vh] flex-col glass-strong overflow-hidden rounded-t-[24px]"
       >
         <header className="flex items-center px-4 pt-2">
-          <span className="mx-auto h-1 w-10 rounded-full bg-ink-700" aria-hidden="true" />
+          <span className="mx-auto h-1 w-10 rounded-full bg-ink-600" aria-hidden="true" />
         </header>
         <div className="flex items-center justify-between px-4 pt-2">
           <h2 className="text-sm font-semibold">{title}</h2>

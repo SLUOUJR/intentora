@@ -115,7 +115,7 @@ function Composer() {
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
         data-testid="assistant-input"
-        className="field-sizing-content max-h-32 min-h-10 flex-1 resize-none rounded-xl border border-ink-700 bg-ink-950/50 px-3 py-2.5 text-sm text-ink-100 placeholder:text-ink-400 max-md:text-base"
+        className="field-sizing-content max-h-32 min-h-10 field flex-1 resize-none px-3 py-2.5 text-sm max-md:text-base"
       />
       <button
         type={thinking ? 'button' : 'submit'}
@@ -123,7 +123,7 @@ function Composer() {
         disabled={!thinking && !text.trim()}
         aria-label={t(thinking ? 'assistant.stop' : 'assistant.send')}
         data-testid="assistant-send"
-        className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink-100 text-ink-950 transition-opacity disabled:opacity-40"
+        className="grid size-10 shrink-0 place-items-center rounded-xl foil disabled:opacity-40"
       >
         {thinking ? icons.stop : icons.chevronUp}
       </button>
@@ -156,7 +156,7 @@ function Panel() {
         event.stopPropagation();
         if (event.key === 'Escape') setOpen(false);
       }}
-      className="assistant-enter absolute start-4 bottom-4 z-20 flex h-[min(600px,calc(100%-6.5rem))] w-[min(380px,calc(100%-2rem))] flex-col overflow-hidden rounded-2xl border border-ink-600 bg-ink-900/90 text-sm shadow-2xl shadow-black/60 backdrop-blur-xl max-md:inset-x-2 max-md:start-2 max-md:bottom-2 max-md:h-[min(560px,calc(100%-1rem))] max-md:w-auto"
+      className="assistant-enter glass-strong !absolute start-4 bottom-4 z-20 flex h-[min(600px,calc(100%-6.5rem))] w-[min(380px,calc(100%-2rem))] flex-col overflow-hidden rounded-2xl text-sm max-md:inset-x-2 max-md:start-2 max-md:bottom-2 max-md:h-[min(560px,calc(100%-1rem))] max-md:w-auto"
     >
       <header className="flex items-center gap-3 border-b border-ink-800 px-4 py-3">
         <Orb mood={mood} size={34} />
@@ -225,7 +225,7 @@ export function Assistant() {
       type="button"
       onClick={() => setOpen(true)}
       data-testid="assistant-open"
-      className="absolute start-4 bottom-4 z-20 flex items-center gap-2.5 rounded-full border border-ink-600 bg-ink-900/85 py-1.5 ps-1.5 pe-4 text-sm font-medium text-ink-100 shadow-xl shadow-black/40 backdrop-blur-xl transition-colors hover:border-ink-400 max-md:start-3 max-md:bottom-20 max-md:pe-1.5"
+      className="glass-strong !absolute start-4 bottom-4 z-20 flex items-center gap-2.5 rounded-full py-1.5 ps-1.5 pe-4 text-sm font-medium text-ink-100 max-md:start-3 max-md:bottom-20 max-md:pe-1.5"
     >
       <Orb mood={mood} size={36} />
       <span className="max-md:sr-only">{t('assistant.open', { name: assistantName(locale) })}</span>

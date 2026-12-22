@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createElement, createProject } from '../../model/factory';
+import { settleProject } from '../../model/bounds';
 import { createSampleProject } from '../../model/sample';
 import { VIEWPORT_WIDTH, VIEWPORTS, projectSchema, type Page, type Project } from '../../model/schema';
 import { checkProject, contrastRatio } from '../../quality/check';
@@ -12,7 +13,10 @@ import { buildActions } from './skills';
 import { MOODS, MOOD_THEMES } from './themes';
 
 function run(project: Project, actions: AssistantAction[], selectedIds: string[] = []) {
-  return applyActions(project, actions, { activePageId: project.pages[0]!.id, selectedIds });
+  const applied = applyActions(project, actions, { activePageId: project.pages[0]!.id, selectedIds });
+  // The store settles every edit, so results are judged the way the canvas shows them.
+  settleProject(project);
+  return applied;
 }
 
 function expectSound(project: Project) {

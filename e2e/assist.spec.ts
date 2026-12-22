@@ -94,16 +94,29 @@ test('preview plays behavior and follows navigation', async ({ page }) => {
   await expect(page.getByText('Preview: hover and click elements')).toBeVisible();
   await expect(page.getByTestId('tool-rect')).toHaveCount(0);
 
-  // Mirrors the canvas layout: the artboard is centered, fitted to width, 88px from the top.
+  // Mirrors the canvas layout: the device is centered, fitted, and starts 112px from the top.
   const box = (await page.getByTestId('canvas').boundingBox())!;
-  const zoom = Math.min(1, (box.width - 96) / 1440);
+  const zoom = Math.min(1, (box.width - 96) / 1440, (box.height - 160) / 900);
   const left = box.x + (box.width - 1440 * zoom) / 2;
   const sampleButton = { x: 120, y: 410, width: 200, height: 56 };
-  await page.mouse.click(left + (sampleButton.x + sampleButton.width / 2) * zoom, box.y + 88 + (sampleButton.y + sampleButton.height / 2) * zoom);
+  await page.mouse.click(left + (sampleButton.x + sampleButton.width / 2) * zoom, box.y + 112 + (sampleButton.y + sampleButton.height / 2) * zoom);
 
   await expect(page.getByRole('button', { name: /Menu/ }).and(page.locator('[aria-current=page]'))).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('preview-enter')).toBeVisible();
+});
+
+test('preview scrolls the page inside the phone', async ({ page }) => {
+  await page.getByTestId('viewport-mobile').click();
+  await page.getByTestId('preview-enter').click();
+  const box = (await page.getByTestId('canvas').boundingBox())!;
+  const zoom = Math.min(1, (box.height - 152) / 844);
+  await page.mouse.move(box.x + box.width / 2, box.y + 300);
+  await page.mouse.wheel(0, 3000);
+  // The promo starts at 806 of 1238, and the page can scroll by 1238 - 844.
+  await page.waitForTimeout(100);
+  await page.mouse.click(box.x + box.width / 2, box.y + 104 + (806 + 90 - 394) * zoom);
+  await expect(page.getByRole('status').filter({ hasText: 'Sign-up modal' })).toBeVisible();
 });
 
 test('builds the whole site with AI and previews it in a sandbox', async ({ page }) => {

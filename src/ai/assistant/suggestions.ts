@@ -4,7 +4,7 @@ import type { AssistantAction } from './actions';
 import { BUSINESS_TYPES, type BusinessType } from './content';
 import { pageBlocks } from './arrange';
 
-export type SuggestionId = `build.${BusinessType}` | 'run' | 'fix' | 'mobile' | 'animate' | 'faq' | 'contact' | 'holographic' | 'export';
+export type SuggestionId = `build.${BusinessType}` | 'run' | 'fix' | 'animate' | 'faq' | 'contact' | 'holographic' | 'export';
 
 export interface Suggestion {
   id: SuggestionId;
@@ -22,8 +22,6 @@ export function suggestNext(project: Project, activePageId: string): Suggestion[
   const page = project.pages.find((candidate) => candidate.id === activePageId) ?? project.pages[0];
   const suggestions: Suggestion[] = [{ id: 'run', actions: [{ type: 'open', what: 'run' }] }];
   if (checkProject(project).some((finding) => finding.severity !== 'tip')) suggestions.push({ id: 'fix', actions: [{ type: 'fixIssues' }] });
-  const drifted = page?.elements.some((element) => element.frames.desktop && element.frames.mobile && element.frames.mobile.width > 390);
-  if (drifted) suggestions.push({ id: 'mobile', actions: [{ type: 'arrangeMobile' }] });
   if (!elements.some((element) => element.behavior.animation.type !== 'none')) suggestions.push({ id: 'animate', actions: [{ type: 'animatePage', style: 'subtle', wholeSite: true }] });
   if (page && pageBlocks(page).length < 6) suggestions.push({ id: 'faq', actions: [{ type: 'addSection', section: { kind: 'faq' } }] });
   if (!elements.some((element) => element.component === 'input')) suggestions.push({ id: 'contact', actions: [{ type: 'addSection', section: { kind: 'contact' } }] });

@@ -1,8 +1,9 @@
 import { createPage, slugify } from '../../model/factory';
+import { arrangeMobile } from '../../model/responsive';
 import type { CanvasElement, Page, Project } from '../../model/schema';
 import { normalizeName, sameName } from '../../site/targets';
 import type { AssistantAction, PageContent } from './actions';
-import { arrangeMobile, moveBlock, pageBlocks, removeBlock } from './arrange';
+import { moveBlock, pageBlocks, removeBlock } from './arrange';
 import { siteWords, type SiteLocale } from './content';
 import { addToMenus, linkIdleButtons, removeFromMenus, repairProject } from './repair';
 import { fitCanvas, insertSection, siteLocale } from './sections';
@@ -226,7 +227,11 @@ class ActionRunner {
       }
       case 'arrangeMobile': {
         const pages = action.wholeSite ? project.pages : [this.page];
-        return done(this.page.name, pages.reduce((total, page) => total + arrangeMobile(project, page), 0));
+        for (const page of pages) {
+          page.mobileLayout = 'auto';
+          arrangeMobile(page, project.siteDirection);
+        }
+        return done(this.page.name, pages.reduce((total, page) => total + page.elements.length, 0));
       }
       case 'fixIssues': {
         const { fixed, left } = repairProject(project);
@@ -241,7 +246,7 @@ class ActionRunner {
   private buildSite(action: Extract<AssistantAction, { type: 'buildSite' }>): number {
     const { project } = this;
     project.name = action.name;
-    if (action.description !== undefined) project.description = action.description;
+    project.description = action.description ?? '';
     if (action.language) setLanguage(project, action.language);
     if (action.mood) setMood(project, action.mood);
     project.pages = [];

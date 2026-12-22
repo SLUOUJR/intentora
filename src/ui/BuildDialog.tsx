@@ -47,7 +47,7 @@ function Switch<T extends string>({ label, value, options, onChange }: { label: 
           aria-label={option.label}
           title={option.icon ? option.label : undefined}
           onClick={() => onChange(option.value)}
-          className={`rounded-md px-3 py-1.5 text-sm transition-colors ${value === option.value ? 'bg-ink-100 text-ink-950' : 'text-ink-300 hover:text-ink-100'}`}
+          className={`rounded-md px-3 py-1.5 text-sm transition-colors ${value === option.value ? 'lit' : 'text-ink-300 hover:text-ink-100'}`}
         >
           {option.icon ?? option.label}
         </button>

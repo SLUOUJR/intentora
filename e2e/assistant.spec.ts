@@ -29,12 +29,13 @@ test('builds an Arabic site from one sentence, runs it and exports it without an
 
   await site.getByRole('link', { name: 'احجز طاولة' }).click();
   await expect(page.getByTestId('site-route')).toHaveValue(/.+[^/]$/);
-  await site.getByRole('button', { name: 'إرسال' }).click();
+  // Pressed by keyboard: a click after auto-scrolling misses inside a scaled cross-process frame.
+  await site.getByRole('button', { name: 'إرسال' }).press('Enter');
   await expect(site.getByText('اكتب اسمك.')).toBeVisible();
   await site.getByLabel('الاسم').fill('نورة');
   await site.getByLabel('البريد الإلكتروني').fill('test@example.com');
   await site.getByLabel('الرسالة').fill('مرحبا');
-  await site.getByRole('button', { name: 'إرسال' }).click();
+  await site.getByRole('button', { name: 'إرسال' }).press('Enter');
   await expect(site.getByText('تم الإرسال، شكرًا لك!')).toBeVisible();
 
   await page.getByTestId('site-route').selectOption({ label: 'قائمة الطعام' });

@@ -19,7 +19,7 @@ const SEVERITY_STYLE: Record<Severity, string> = {
 function SeverityBadge({ severity }: { severity: Severity }) {
   const t = useT();
   return (
-    <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${SEVERITY_STYLE[severity]}`}>
+    <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${SEVERITY_STYLE[severity]}`}>
       {t(`check.severity.${severity}`)}
     </span>
   );

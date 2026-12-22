@@ -13,7 +13,7 @@ describe('prompt generation', () => {
 
   it('includes project, tokens, site map and every page', () => {
     expect(prompt).toContain('# Lumen Coffee — build specification');
-    expect(prompt).toContain('--color-primary: #e4e4e7;');
+    expect(prompt).toContain('--color-primary: #1f4d3a;');
     expect(prompt).toContain('| 2 | Menu | `/menu` |');
     expect(prompt).toContain('## Page 1: Home (`/`)');
     expect(prompt).toContain('## Page 2: Menu (`/menu`)');
@@ -35,7 +35,11 @@ describe('prompt generation', () => {
   });
 
   it('describes responsive differences', () => {
-    expect(prompt).toContain('Mobile reading order differs from desktop');
+    const reordered = createSampleProject();
+    const promo = reordered.pages[0]!.elements.find((element) => element.name === 'First-order promo')!;
+    promo.frames.mobile = { ...promo.frames.mobile!, y: 430, height: 32 };
+    expect(generatePrompt(reordered, { target: 'claudeCode', pageIds: allPages(reordered) })).toContain('Mobile reading order differs from desktop');
+    expect(prompt).not.toContain('Mobile reading order differs from desktop');
     expect(prompt).toContain('Button “See the menu” spans the full width on mobile.');
   });
 
