@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { commandForShortcut } from '../commands/commands';
 import { shortcutOf } from '../commands/shortcuts';
 import { useSettings } from '../settings/store';
@@ -14,7 +14,8 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 export function useShortcuts(enabled: boolean): void {
-  useEffect(() => {
+  // Runs before the editor is painted, so a key pressed as soon as it appears is not lost.
+  useLayoutEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;

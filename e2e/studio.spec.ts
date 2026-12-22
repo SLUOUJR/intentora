@@ -153,8 +153,6 @@ test('new projects start from the saved defaults, and drawing snaps to the grid'
   };
   await expect.poll(drawn).toBeTruthy();
   for (const value of Object.values((await drawn()) ?? {})) expect(value % 40).toBe(0);
-
-  await page.request.put('/api/settings', { headers: { 'x-intentora': '1' }, data: {} });
 });
 
 test('a setting changed right before leaving the page is still saved', async ({ page }) => {
@@ -162,5 +160,4 @@ test('a setting changed right before leaving the page is still saved', async ({ 
   await page.getByTestId('theme-ember').click();
   await page.goto('about:blank');
   await expect.poll(async () => (await storedSettings(page))?.appearance.theme).toBe('ember');
-  await page.request.put('/api/settings', { headers: { 'x-intentora': '1' }, data: {} });
 });

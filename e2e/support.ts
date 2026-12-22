@@ -29,11 +29,12 @@ export async function deleteAllProjects(page: Page): Promise<void> {
   for (const project of projects) await page.request.delete(`/api/projects/${project.id}`, { headers: HEADERS });
 }
 
-// Starts each test signed in, with only the example project, opened in the editor.
+// Starts each test signed in, with default settings and only the example project, opened in the editor.
 // Onboarding is marked as seen unless the test is about it.
 export async function resetApp(page: Page, { onboarding = false }: { onboarding?: boolean } = {}): Promise<string> {
   const userId = await signIn(page);
   await deleteAllProjects(page);
+  await page.request.put('/api/settings', { headers: HEADERS, data: {} });
   const created = await page.request.post('/api/projects', { headers: HEADERS, data: createSampleProject() });
   const { project } = (await created.json()) as { project: { id: string } };
   await page.goto('/');

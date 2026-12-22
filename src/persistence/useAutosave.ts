@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useAuth } from '../api/auth';
 import { ApiError } from '../api/http';
 import { saveRemoteProject } from '../api/projects';
@@ -14,7 +14,8 @@ export type SaveStatus = 'saved' | 'saving' | 'error';
 export function useAutosave(enabled: boolean): SaveStatus {
   const [status, setStatus] = useState<SaveStatus>('saved');
 
-  useEffect(() => {
+  // Listens before the editor is painted, so the very first edit is saved too.
+  useLayoutEffect(() => {
     if (!enabled) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // An object, not locals: changes made while a save is in flight must be seen after it returns.
