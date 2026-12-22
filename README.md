@@ -42,6 +42,14 @@ Sketch-to-code tools turn a static picture into markup, but the behavior gets lo
 
 ![The same page in the phone frame](docs/screenshots/device-mobile.png)
 
+![Ora, the built-in assistant](docs/screenshots/assistant.png)
+
+![Running the site inside Intentora](docs/screenshots/run-site.png)
+
+![Section library in the studio](docs/screenshots/studio.png)
+
+![Settings](docs/screenshots/settings.png)
+
 ![Projects page](docs/screenshots/projects.png)
 
 ![Behavior panel](docs/screenshots/behavior.png)

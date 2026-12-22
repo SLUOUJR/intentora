@@ -8,6 +8,13 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 
 - Ora, the built-in assistant: ask in English or Arabic to build a site, add pages and sections, change the look, add motion or fix gaps. It works offline with no key; a free local model or your own key is optional. Each request is one undo step.
 - Run site: the design runs as a real site at desktop, tablet and phone sizes, with every page and behavior, and exports as one HTML file without AI.
+- Change prompts: save versions and get a prompt with only what changed.
+- Section library with behavior included, plus your own saved sections.
+- Motion timeline with page styles.
+- Palettes from a color or an image that keep text readable.
+- One-click left-to-right / right-to-left flip.
+- Command palette (`Ctrl+K`).
+- Settings for appearance, canvas, prompts, new projects and shortcuts, stored with the account: four interface themes (Spectrum, Aurora, Ember, Graphite), sliders for glass opacity, blur and hologram light, and snap to grid.
 - Holographic glass theme across every screen, with a new sign-in page. Its colors, blur and opacity are CSS custom properties in `src/index.css`.
 - Device frames: desktop pages show in a browser window and mobile pages in a phone, with a guide at the end of the first screen. Switching device moves each element from one layout to the other.
 - The preview scrolls the page inside the device at its real screen size.
@@ -37,6 +44,7 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 ### Fixed
 
 - The exit button of the behavior preview was squashed on phones.
+- Keyboard shortcuts work on Arabic keyboards.
 - Pinch to zoom no longer stops when a finger lands on an element.
 - The zoom control no longer covers the top of the page on phones.
 

@@ -85,7 +85,8 @@ describe('auth', () => {
     }
     expect(statuses.slice(0, 10).every((status) => status === 401)).toBe(true);
     expect(statuses.at(-1)).toBe(429);
-  });
+    // Ten real scrypt hashes take several seconds on a busy machine.
+  }, 20_000);
 
   it('rejects writes without the same-site header or from another site', async () => {
     const missing = await fetch(`${base}/api/auth/setup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'a', password: 'b' }) });

@@ -51,7 +51,7 @@ test('mobile follows desktop until it is edited, and can follow again', async ({
   expect(await field(page, 'Y')).toBe(automatic);
 });
 
-test('keeps the tools clear of the side panels on a small laptop', async ({ page }) => {
+test('keeps the tools and the top bar in place on a small laptop', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
   await resetApp(page);
   const canvas = (await page.getByTestId('canvas').boundingBox())!;
@@ -59,6 +59,15 @@ test('keeps the tools clear of the side panels on a small laptop', async ({ page
     const button = (await page.getByTestId(tool).boundingBox())!;
     expect(button.x).toBeGreaterThanOrEqual(canvas.x);
     expect(button.x + button.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+  }
+
+  await page.getByLabel('Project name').fill('A project with a name far too long for the top bar');
+  for (const locale of ['en', 'ar']) {
+    await page.evaluate((value) => localStorage.setItem('intentora.locale', value), locale);
+    await expect(page.getByTestId('save-status')).toHaveAttribute('data-status', 'saved');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    for (const control of ['project-name', 'generate', 'account-menu']) await expect(page.getByTestId(control)).toBeInViewport({ ratio: 1 });
   }
 });
 

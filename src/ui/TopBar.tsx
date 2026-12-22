@@ -51,7 +51,7 @@ function CheckButton() {
   return (
     <Button onClick={() => open('check')} testId="check">
       {icons.shield}
-      <span className="hidden xl:inline">{t('topbar.check')}</span>
+      <span className="max-xl:sr-only">{t('topbar.check')}</span>
       {blocking > 0 && (
         <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[11px] font-bold text-ink-950 tabular-nums" aria-label={t('topbar.checkLabel', { count: blocking })}>
           {blocking}
@@ -71,7 +71,7 @@ function AiButton() {
         {icons.sparkle}
         {connected && <span className="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-ink-900" title={t('topbar.aiConnected')} />}
       </span>
-      <span className="hidden xl:inline">{t('topbar.ai')}</span>
+      <span className="max-xl:sr-only">{t('topbar.ai')}</span>
     </Button>
   );
 }
@@ -97,7 +97,7 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
 
   return (
     <header className="glass z-40 flex h-14 shrink-0 items-center gap-3 px-3 max-md:gap-2 max-md:before:hidden md:rounded-[20px]">
-      <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
+      <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-initial">
         <Brand compact />
         <nav aria-label={t('projects.title')} className="flex min-w-0 items-center gap-1.5 text-sm">
           <a
@@ -106,12 +106,12 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
               event.preventDefault();
               navigate({ name: 'projects' });
             }}
-            className="hidden shrink-0 rounded px-1 text-ink-400 hover:text-ink-100 lg:inline"
+            className="shrink-0 rounded px-1 text-ink-400 hover:text-ink-100 max-md:hidden"
             data-testid="breadcrumb-projects"
           >
             {t('projects.title')}
           </a>
-          <span className="hidden text-ink-600 lg:inline" aria-hidden="true">
+          <span className="text-ink-600 max-md:hidden" aria-hidden="true">
             /
           </span>
           <span className="min-w-0 truncate font-medium text-ink-100" dir="auto" data-testid="project-name">
@@ -130,7 +130,7 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
         </span>
       </div>
 
-      <div className="md:mx-auto" data-tour="viewport">
+      <div className="shrink-0 md:mx-auto" data-tour="viewport">
         <ViewportSwitch />
       </div>
 
@@ -156,10 +156,10 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
           </button>
         </div>
       ) : (
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <Button onClick={() => open('studio')} testId="studio">
             {icons.bolt}
-            <span className="hidden lg:inline">{t('studio.open')}</span>
+            <span className="max-xl:sr-only">{t('studio.open')}</span>
           </Button>
           <span data-tour="ai">
             <AiButton />
@@ -169,7 +169,7 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
           </span>
           <Button onClick={exportProject} testId="export">
             {icons.download}
-            <span className="hidden xl:inline">{t('topbar.export')}</span>
+            <span className="max-xl:sr-only">{t('topbar.export')}</span>
           </Button>
           <Button onClick={() => setTouring(true)} testId="guide">
             {icons.help}
@@ -179,7 +179,7 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
           <span data-tour="build">
             <Button variant="outline" onClick={() => open('build')} testId="build">
               <span className="text-signal">{icons.hammer}</span>
-              <span className="hidden lg:inline">{t('topbar.build')}</span>
+              {t('topbar.build')}
             </Button>
           </span>
           <span data-tour="generate">
