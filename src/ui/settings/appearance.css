@@ -1,6 +1,44 @@
+/* Each theme only re-tints the variables in index.css; the spectrum theme is the default there. */
+:root[data-theme='aurora'] {
+  --holo-mint: #8ff7c4;
+  --holo-sky: #6fe7dc;
+  --holo-iris: #8cc8ff;
+  --holo-rose: #b8f28e;
+  --holo-sun: #e9f7a3;
+  --backdrop: #061a1c;
+  --glass-tint: 8 36 40;
+  --color-ink-950: #061a1c;
+  --color-ink-900: rgb(10 42 46 / 0.55);
+}
+
+:root[data-theme='ember'] {
+  --holo-mint: #ffd9a0;
+  --holo-sky: #ffb38a;
+  --holo-iris: #ff9fc0;
+  --holo-rose: #ff8f9f;
+  --holo-sun: #ffe08a;
+  --backdrop: #1c0d18;
+  --glass-tint: 44 18 36;
+  --color-ink-950: #1c0d18;
+  --color-ink-900: rgb(52 22 42 / 0.55);
+}
+
+:root[data-theme='graphite'] {
+  --holo-mint: #dfe7ee;
+  --holo-sky: #c3d0dd;
+  --holo-iris: #cfcbe0;
+  --holo-rose: #e3d6de;
+  --holo-sun: #efe9dc;
+  --backdrop: #0d0f13;
+  --glass-tint: 24 27 34;
+  --color-ink-950: #0d0f13;
+  --color-ink-900: rgb(30 34 42 / 0.55);
+}
+
 [data-motion='reduced'] *,
 [data-motion='reduced'] *::before,
 [data-motion='reduced'] *::after {
   transition-duration: 0ms !important;
   animation-duration: 0ms !important;
+  animation-delay: 0ms !important;
 }

@@ -5,13 +5,13 @@ import { LOCALES, useLocaleStore, useT, type Locale, type MessageKey } from '../
 import { SITE_DIRECTIONS } from '../../model/schema';
 import { downloadText } from '../../persistence/projectFile';
 import { PROMPT_TARGETS, TARGET_PROFILES } from '../../prompt/targets';
-import { defaultSettings, GRID_STYLES, MOTION_LEVELS, settingsSchema, START_VIEWPORTS, UI_SCALES } from '../../settings/schema';
+import { defaultSettings, GRID_STYLES, MOTION_LEVELS, settingsSchema, START_VIEWPORTS, THEMES, UI_SCALES } from '../../settings/schema';
 import { useSettings } from '../../settings/store';
 import { useUi } from '../../store/uiStore';
-import { Button, ColorInput, NumberInput, SelectInput, TextInput } from '../controls';
+import { Button, ColorInput, NumberInput, Segmented, SelectInput, TextInput } from '../controls';
 import { icons } from '../icons';
 import { Modal, ModalFooter, ModalHeader } from '../Modal';
-import { Choice, Row, Switch } from './fields';
+import { Range, Row, Switch } from './fields';
 
 const TABS = ['appearance', 'canvas', 'prompt', 'newProject', 'shortcuts', 'data'] as const;
 type Tab = (typeof TABS)[number];
@@ -25,7 +25,13 @@ const TAB_ICON: Record<Tab, ReactNode> = {
   data: icons.database,
 };
 
-const ACCENTS = ['#f5b544', '#a78bfa', '#38bdf8', '#34d399', '#fb7185', '#f472b6'];
+const ACCENTS = ['#86d3ff', '#7df3dc', '#b9a8ff', '#ffa6d8', '#ffb38a', '#ffe2a0'];
+const THEME_SWATCH: Record<(typeof THEMES)[number], string> = {
+  spectrum: 'linear-gradient(112deg, #7df3dc, #86d3ff, #b9a8ff, #ffa6d8, #ffe2a0)',
+  aurora: 'linear-gradient(112deg, #8ff7c4, #6fe7dc, #8cc8ff, #b8f28e, #e9f7a3)',
+  ember: 'linear-gradient(112deg, #ffd9a0, #ffb38a, #ff9fc0, #ff8f9f, #ffe08a)',
+  graphite: 'linear-gradient(112deg, #dfe7ee, #c3d0dd, #cfcbe0, #e3d6de, #efe9dc)',
+};
 const MAX_SETTINGS_FILE_BYTES = 64 * 1024;
 
 function Appearance() {
@@ -37,7 +43,25 @@ function Appearance() {
   return (
     <>
       <Row title={t('settings.language')}>
-        <Choice label={t('settings.language')} value={locale} options={(Object.keys(LOCALES) as Locale[]).map((value) => ({ value, label: LOCALES[value].label }))} onChange={setLocale} testIdPrefix="settings-locale" />
+        <Segmented label={t('settings.language')} value={locale} options={(Object.keys(LOCALES) as Locale[]).map((value) => ({ value, label: LOCALES[value].label }))} onChange={setLocale} testIdPrefix="settings-locale" />
+      </Row>
+      <Row title={t('settings.theme')} hint={t('settings.themeHint')}>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('settings.theme')}>
+          {THEMES.map((theme) => (
+            <button
+              key={theme}
+              type="button"
+              role="radio"
+              aria-checked={appearance.theme === theme}
+              data-testid={`theme-${theme}`}
+              onClick={() => update('appearance', { theme, accent: null })}
+              className={`flex w-20 flex-col items-center gap-1.5 rounded-xl p-2 text-xs ${appearance.theme === theme ? 'lit' : 'text-ink-300 hover:text-ink-100'}`}
+            >
+              <span className="h-7 w-full rounded-lg" style={{ background: THEME_SWATCH[theme] }} />
+              {t(`theme.${theme}`)}
+            </button>
+          ))}
+        </div>
       </Row>
       <Row title={t('settings.accent')} hint={t('settings.accentHint')}>
         <div className="flex flex-wrap items-center gap-2">
@@ -56,11 +80,20 @@ function Appearance() {
           <ColorInput label={t('settings.accentCustom')} value={appearance.accent} noneLabel={t('settings.themeDefault')} onChange={(accent) => update('appearance', { accent })} />
         </div>
       </Row>
+      <Row title={t('settings.glassOpacity')} hint={t('settings.glassOpacityHint')}>
+        <Range label={t('settings.glassOpacity')} value={appearance.glassOpacity} min={30} max={100} unit="%" onChange={(glassOpacity) => update('appearance', { glassOpacity })} testId="glass-opacity" />
+      </Row>
+      <Row title={t('settings.glassBlur')}>
+        <Range label={t('settings.glassBlur')} value={appearance.glassBlur} min={0} max={40} unit="px" onChange={(glassBlur) => update('appearance', { glassBlur })} />
+      </Row>
+      <Row title={t('settings.hologram')} hint={t('settings.hologramHint')}>
+        <Range label={t('settings.hologram')} value={appearance.hologram} min={0} max={100} unit="%" onChange={(hologram) => update('appearance', { hologram })} />
+      </Row>
       <Row title={t('settings.scale')} hint={t('settings.scaleHint')}>
-        <Choice label={t('settings.scale')} value={appearance.scale} options={UI_SCALES.map((value) => ({ value, label: t(`scale.${value}`) }))} onChange={(scale) => update('appearance', { scale })} testIdPrefix="scale" />
+        <Segmented label={t('settings.scale')} value={appearance.scale} options={UI_SCALES.map((value) => ({ value, label: t(`scale.${value}`) }))} onChange={(scale) => update('appearance', { scale })} testIdPrefix="scale" />
       </Row>
       <Row title={t('settings.motion')} hint={t('settings.motionHint')}>
-        <Choice label={t('settings.motion')} value={appearance.motion} options={MOTION_LEVELS.map((value) => ({ value, label: t(`motionLevel.${value}`) }))} onChange={(motion) => update('appearance', { motion })} testIdPrefix="motion-level" />
+        <Segmented label={t('settings.motion')} value={appearance.motion} options={MOTION_LEVELS.map((value) => ({ value, label: t(`motionLevel.${value}`) }))} onChange={(motion) => update('appearance', { motion })} testIdPrefix="motion-level" />
       </Row>
     </>
   );
@@ -73,7 +106,7 @@ function CanvasSettings() {
   return (
     <>
       <Row title={t('settings.grid')}>
-        <Choice label={t('settings.grid')} value={canvas.grid} options={GRID_STYLES.map((value) => ({ value, label: t(`grid.${value}`) }))} onChange={(grid) => update('canvas', { grid })} testIdPrefix="grid" />
+        <Segmented label={t('settings.grid')} value={canvas.grid} options={GRID_STYLES.map((value) => ({ value, label: t(`grid.${value}`) }))} onChange={(grid) => update('canvas', { grid })} testIdPrefix="grid" />
       </Row>
       <Row title={t('settings.snap')} hint={t('settings.snapHint')}>
         <Switch label={t('settings.snap')} checked={canvas.snap} onChange={(snap) => update('canvas', { snap })} testId="snap" />
@@ -86,7 +119,7 @@ function CanvasSettings() {
         </div>
       </Row>
       <Row title={t('settings.startViewport')} hint={t('settings.startViewportHint')}>
-        <Choice label={t('settings.startViewport')} value={canvas.startViewport} options={START_VIEWPORTS.map((value) => ({ value, label: t(value === 'auto' ? 'settings.auto' : `topbar.${value}`) }))} onChange={(startViewport) => update('canvas', { startViewport })} testIdPrefix="start" />
+        <Segmented label={t('settings.startViewport')} value={canvas.startViewport} options={START_VIEWPORTS.map((value) => ({ value, label: t(value === 'auto' ? 'settings.auto' : `topbar.${value}`) }))} onChange={(startViewport) => update('canvas', { startViewport })} testIdPrefix="start" />
       </Row>
     </>
   );
@@ -100,10 +133,10 @@ function PromptSettings() {
   return (
     <>
       <Row title={t('settings.target')}>
-        <Choice label={t('settings.target')} value={prompt.target} options={PROMPT_TARGETS.map((value) => ({ value, label: TARGET_PROFILES[value].label }))} onChange={(target) => update('prompt', { target })} testIdPrefix="default-target" />
+        <Segmented label={t('settings.target')} value={prompt.target} options={PROMPT_TARGETS.map((value) => ({ value, label: TARGET_PROFILES[value].label }))} onChange={(target) => update('prompt', { target })} testIdPrefix="default-target" />
       </Row>
       <Row title={t('settings.scope')}>
-        <Choice
+        <Segmented
           label={t('settings.scope')}
           value={prompt.scope}
           options={[
@@ -297,7 +330,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const Panel = PANEL[tab];
   return (
     <Modal labelledBy="settings-title" onClose={onClose} className="h-[min(720px,90vh)] w-[min(880px,94vw)]" testId="settings-dialog">
-      <ModalHeader id="settings-title" title={t('settings.title')} description={t('settings.intro')} onClose={onClose} />
+      <ModalHeader id="settings-title" title={t('settings.title')} description={t('settings.intro')} icon={icons.sliders} onClose={onClose} />
       <div className="flex min-h-0 flex-1 max-md:flex-col">
         <nav aria-label={t('settings.title')} className="flex shrink-0 gap-1 border-ink-800 p-3 max-md:overflow-x-auto max-md:border-b md:w-48 md:flex-col md:border-e">
           {TABS.map((value) => (
@@ -307,7 +340,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               aria-current={tab === value ? 'page' : undefined}
               data-testid={`settings-tab-${value}`}
               onClick={() => setTab(value)}
-              className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm transition-colors ${tab === value ? 'bg-ink-800 text-ink-100' : 'text-ink-400 hover:bg-ink-850 hover:text-ink-100'}`}
+              className={`flex shrink-0 items-center gap-2.5 rounded-[10px] px-3 py-2 text-start text-sm transition-colors ${tab === value ? 'lit' : 'text-ink-400 hover:bg-ink-850 hover:text-ink-100'}`}
             >
               <span className={tab === value ? 'text-signal' : ''}>{TAB_ICON[value]}</span>
               {t(`settings.tab.${value}`)}

@@ -82,4 +82,31 @@ describe('editor store', () => {
     state().addPage('Menu');
     expect(state().project.pages.at(-1)!.path).toBe('/menu-2');
   });
+
+  it('stops a move at the edge of the site', () => {
+    const promo = page().elements.find((element) => element.name === 'First-order promo')!;
+    state().moveElements([promo.id], 5000, 0);
+    const moved = page().elements.find((element) => element.id === promo.id)!.frames.desktop!;
+    expect(moved.x + moved.width).toBe(1440);
+  });
+
+  it('keeps mobile in step with desktop until mobile is edited', () => {
+    const footer = () => page().elements.find((element) => element.name === 'Footer')!;
+    const before = footer().frames.mobile!.y;
+    const section = page().elements.find((element) => element.name === 'Why Lumen')!;
+    state().updateElement(section.id, (element) => void (element.frames.mobile = null));
+    expect(footer().frames.mobile!.y).toBeLessThan(before);
+
+    state().setViewport('mobile');
+    state().moveElements([footer().id], 0, 40);
+    expect(page().mobileLayout).toBe('custom');
+    const custom = footer().frames.mobile!.y;
+    state().setViewport('desktop');
+    state().moveElements([section.id], 0, 10);
+    expect(footer().frames.mobile!.y).toBe(custom);
+
+    state().matchDesktop();
+    expect(page().mobileLayout).toBe('auto');
+    expect(footer().frames.mobile!.y).not.toBe(custom);
+  });
 });

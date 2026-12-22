@@ -17,6 +17,7 @@ import { useSettings } from './settings/store';
 import { SettingsDialog } from './ui/settings/SettingsDialog';
 import { useAppearance } from './ui/settings/useAppearance';
 import { StudioDialog } from './ui/studio/StudioDialog';
+import { useLight } from './ui/shell/useLight';
 
 function NotFound() {
   const t = useT();
@@ -32,6 +33,7 @@ export function App() {
   const route = useRoute();
   useDocumentLocale();
   useAppearance();
+  useLight();
 
   useEffect(() => {
     void refresh();
@@ -47,7 +49,7 @@ export function App() {
     if (auth.status !== 'signedIn') useUi.setState({ dialog: null, returnTo: null, sheet: null });
   }, [auth.status]);
 
-  if (auth.status === 'loading') return <div className="h-full bg-ink-950" />;
+  if (auth.status === 'loading') return <div className="holo-backdrop h-full" />;
   if (auth.status === 'offline') return <OfflinePage onRetry={() => void refresh()} />;
   if (auth.status === 'setup') return <AuthPage mode="setup" />;
   if (auth.status === 'signedOut') return <AuthPage mode="login" />;

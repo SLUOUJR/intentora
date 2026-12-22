@@ -11,45 +11,13 @@ import { useSettings } from '../settings/store';
 import { useEditor } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { copyText } from './clipboard';
-import { Button } from './controls';
+import { Button, Segmented } from './controls';
 import { icons } from './icons';
 import { Modal, ModalFooter, ModalHeader } from './Modal';
 
 const COPIED_FEEDBACK_MS = 1600;
 // Rough English average; good enough to warn about context limits.
 const CHARS_PER_TOKEN = 4;
-
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-  testIdPrefix,
-}: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onChange: (value: T) => void;
-  testIdPrefix?: string;
-}) {
-  return (
-    <div className="flex items-center gap-1 rounded-lg border border-ink-700 p-0.5" role="radiogroup" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={value === option.value}
-          data-testid={testIdPrefix ? `${testIdPrefix}-${option.value}` : undefined}
-          onClick={() => onChange(option.value)}
-          className={`rounded-md px-3 py-1.5 text-sm transition-colors ${value === option.value ? 'bg-ink-100 text-ink-950' : 'text-ink-300 hover:text-ink-100'}`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export function PromptDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -145,7 +113,7 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      <pre dir="ltr" className="min-h-0 flex-1 overflow-auto bg-ink-950 px-6 py-5 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-ink-200" data-testid="prompt-output">
+      <pre dir="ltr" className="min-h-0 flex-1 overflow-auto bg-black/25 px-6 py-5 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-ink-200" data-testid="prompt-output">
         {shown}
       </pre>
 

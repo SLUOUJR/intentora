@@ -213,7 +213,7 @@ export function MotionTab() {
           <p className="mt-5 text-xs leading-relaxed text-ink-500">{t('motion.help')}</p>
         </div>
       </div>
-      <div className="overflow-y-auto border-ink-800 bg-ink-950 p-4 max-lg:border-t lg:w-96 lg:border-s">
+      <div className="overflow-y-auto border-ink-800 bg-black/25 p-4 max-lg:border-t lg:w-96 lg:border-s">
         <PagePreview
           elements={page.elements}
           viewport={viewport}

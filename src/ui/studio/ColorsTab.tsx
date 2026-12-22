@@ -2,10 +2,9 @@ import { useMemo, useState } from 'react';
 import { useT, type MessageKey } from '../../i18n';
 import { findPage, useEditor } from '../../store/projectStore';
 import { applyPalette, createPalette, dominantColor, HARMONIES, hexToOklch, type Harmony, type PaletteMode } from '../../studio/palette';
-import { Button, ColorInput, SelectInput } from '../controls';
+import { Button, Segmented, ColorInput, SelectInput } from '../controls';
 import { icons } from '../icons';
 import { ModalFooter } from '../Modal';
-import { Choice } from '../settings/fields';
 import { PagePreview } from './PagePreview';
 
 const SAMPLE_SIZE = 96;
@@ -71,7 +70,7 @@ export function ColorsTab({ onDone }: { onDone: () => void }) {
               {t(error)}
             </p>
           )}
-          <Choice
+          <Segmented
             label={t('colors.mode')}
             value={mode}
             options={[
@@ -96,7 +95,7 @@ export function ColorsTab({ onDone }: { onDone: () => void }) {
             ))}
           </ul>
         </div>
-        <div className="min-w-0 flex-1 overflow-y-auto bg-ink-950 p-5">
+        <div className="min-w-0 flex-1 overflow-y-auto bg-black/25 p-5">
           <PagePreview
             elements={page.elements}
             viewport={viewport}

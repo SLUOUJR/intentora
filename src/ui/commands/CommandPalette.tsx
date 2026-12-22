@@ -123,7 +123,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             aria-selected={position === active}
             onPointerMove={() => setIndex(position)}
             onClick={() => run(entry)}
-            className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${position === active ? 'bg-ink-800 text-ink-100' : 'text-ink-300'}`}
+            className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${position === active ? 'lit' : 'text-ink-300'}`}
           >
             <span className="min-w-0 flex-1 truncate" dir="auto">
               {entry.title}

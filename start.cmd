@@ -14,9 +14,11 @@ node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a
   exit /b 1
 )
 
-if not exist node_modules (
+rem Reinstalls after an update that changed the dependencies.
+fc /b package-lock.json node_modules\.installed-lock.json >nul 2>&1 || (
   echo Installing dependencies...
   call npm ci || exit /b 1
+  copy /y package-lock.json node_modules\.installed-lock.json >nul
 )
 
 echo Building...

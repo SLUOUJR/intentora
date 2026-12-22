@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { applyComponent, suggestComponent } from '../../model/components';
-import { COMPONENT_TYPES, fontSizeFor, VIEWPORTS, type CanvasElement, type Frame } from '../../model/schema';
+import { COMPONENT_TYPES, fontSizeFor, VIEWPORT_WIDTH, VIEWPORTS, type CanvasElement, type Frame } from '../../model/schema';
 import { findPage, useEditor } from '../../store/projectStore';
 import { Button, ColorInput, NumberInput, Section, SelectInput, TextInput } from '../controls';
 import { icons } from '../icons';
@@ -38,7 +38,7 @@ function SuggestionBanner({ element }: { element: CanvasElement }) {
       </button>
       <button
         type="button"
-        className="rounded-md bg-signal px-2.5 py-1 text-xs font-semibold text-ink-950 hover:brightness-110"
+        className="foil rounded-lg px-2.5 py-1 text-xs font-semibold"
         data-testid="apply-suggestion"
         onClick={() => updateElement(element.id, (draft) => applyComponent(draft, suggestion, tokens))}
       >
@@ -98,9 +98,9 @@ export function ElementPanel({ element }: { element: CanvasElement }) {
         </div>
         {frame && (
           <div className="grid grid-cols-2 gap-2">
-            <NumberInput label="X" value={frame.x} min={-5000} max={20000} onChange={(x) => updateFrame({ x })} />
-            <NumberInput label="Y" value={frame.y} min={-5000} max={20000} onChange={(y) => updateFrame({ y })} />
-            <NumberInput label="W" value={frame.width} min={1} max={20000} onChange={(width) => updateFrame({ width })} />
+            <NumberInput label="X" value={frame.x} min={0} max={VIEWPORT_WIDTH[viewport]} onChange={(x) => updateFrame({ x })} />
+            <NumberInput label="Y" value={frame.y} min={0} max={20000} onChange={(y) => updateFrame({ y })} />
+            <NumberInput label="W" value={frame.width} min={1} max={VIEWPORT_WIDTH[viewport]} onChange={(width) => updateFrame({ width })} />
             <NumberInput label="H" value={frame.height} min={1} max={20000} onChange={(height) => updateFrame({ height })} />
           </div>
         )}

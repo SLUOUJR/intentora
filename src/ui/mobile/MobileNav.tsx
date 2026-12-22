@@ -20,7 +20,7 @@ export function MobileNav() {
   const hasSelection = useEditor((state) => state.selectedIds.length > 0);
 
   return (
-    <nav className="relative z-40 flex h-16 shrink-0 items-stretch border-t border-ink-800 bg-ink-900 pb-[env(safe-area-inset-bottom)]" aria-label={t('mobile.panels')} data-tour="mobileNav">
+    <nav className="relative z-40 flex h-16 shrink-0 items-stretch glass pb-[env(safe-area-inset-bottom)]" aria-label={t('mobile.panels')} data-tour="mobileNav">
       {TABS.map((tab) => {
         const active = sheet === tab.sheet;
         return (

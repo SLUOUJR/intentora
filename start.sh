@@ -17,9 +17,11 @@ if ! node -e "const [a,b]=process.versions.node.split('.').map(Number);process.e
   exit 1
 fi
 
-if [[ ! -d node_modules ]]; then
+# Reinstalls after an update that changed the dependencies.
+if ! cmp -s package-lock.json node_modules/.installed-lock.json; then
   echo "Installing dependencies..."
   npm ci
+  cp package-lock.json node_modules/.installed-lock.json
 fi
 
 echo "Building..."

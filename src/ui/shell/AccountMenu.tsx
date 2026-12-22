@@ -32,7 +32,7 @@ export function AccountMenu() {
 
   if (auth.status !== 'signedIn') return null;
   const initial = auth.user.username.slice(0, 1).toUpperCase();
-  const item = 'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-sm text-ink-200 hover:bg-ink-800';
+  const item = 'flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-start text-sm text-ink-200 hover:bg-ink-800';
 
   return (
     <div ref={rootRef} className="relative">
@@ -43,12 +43,12 @@ export function AccountMenu() {
         aria-haspopup="menu"
         aria-label={t('account.menu')}
         data-testid="account-menu"
-        className="grid size-8 place-items-center rounded-full border border-ink-600 bg-gradient-to-br from-ink-700 to-ink-800 text-xs font-semibold text-ink-100 hover:border-ink-400"
+        className="grid size-8 place-items-center rounded-full lit text-xs font-semibold hover:brightness-125"
       >
         {initial}
       </button>
       {expanded && (
-        <div role="menu" className="absolute end-0 top-10 z-50 w-60 rounded-lg border border-ink-700 bg-ink-850 p-1.5 shadow-2xl shadow-black/60">
+        <div role="menu" className="glass-menu absolute end-0 top-11 z-50 w-60 rounded-2xl p-1.5">
           <div className="border-b border-ink-700 px-2.5 pt-1.5 pb-2.5">
             <p className="truncate text-sm font-medium" dir="auto">
               {auth.user.username}
@@ -59,6 +59,19 @@ export function AccountMenu() {
             <button type="button" role="menuitem" className={item} onClick={() => setLocale(nextLocale(locale))} data-testid="language-toggle">
               <span className="text-ink-400">{icons.globe}</span>
               <span lang={nextLocale(locale)}>{LOCALES[nextLocale(locale)].label}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setExpanded(false);
+                open('settings');
+              }}
+              data-testid="settings"
+            >
+              <span className="text-ink-400">{icons.sliders}</span>
+              {t('settings.title')}
             </button>
             <button
               type="button"
@@ -88,7 +101,7 @@ export function AccountMenu() {
               <span className="font-mono text-xs text-ink-500">v{__APP_VERSION__}</span>
             </button>
             <div className="my-1 h-px bg-ink-700" />
-                        <button type="button" role="menuitem" className={item} onClick={() => void logOut()} data-testid="sign-out">
+            <button type="button" role="menuitem" className={item} onClick={() => void logOut()} data-testid="sign-out">
               <span className="text-ink-400">{icons.logout}</span>
               {t('account.signOut')}
             </button>

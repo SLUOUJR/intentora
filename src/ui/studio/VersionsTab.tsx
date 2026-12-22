@@ -9,10 +9,9 @@ import { useSettings } from '../../settings/store';
 import { useEditor } from '../../store/projectStore';
 import { compareProjects, countChanges, generateChangePrompt } from '../../studio/changes';
 import { copyText } from '../clipboard';
-import { Button, TextInput } from '../controls';
+import { Button, Segmented, TextInput } from '../controls';
 import { icons } from '../icons';
 import { ModalFooter } from '../Modal';
-import { Choice } from '../settings/fields';
 
 const COPIED_FEEDBACK_MS = 1600;
 
@@ -128,7 +127,7 @@ export function VersionsTab({ onDone }: { onDone: () => void }) {
           )}
           <ul className="flex flex-col gap-1" data-testid="version-list">
             {versions?.map((version) => (
-              <li key={version.id} className={`flex items-center rounded-lg ${selectedId === version.id ? 'bg-ink-800' : 'hover:bg-ink-850'}`}>
+              <li key={version.id} className={`flex items-center rounded-lg ${selectedId === version.id ? 'lit' : 'hover:bg-ink-850'}`}>
                 <button type="button" aria-pressed={selectedId === version.id} onClick={() => setSelectedId(version.id)} className="min-w-0 flex-1 px-3 py-2 text-start">
                   <span className="block truncate text-sm" dir="auto">
                     {version.name}
@@ -156,12 +155,12 @@ export function VersionsTab({ onDone }: { onDone: () => void }) {
             before && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-800 px-4 py-3">
-                  <Choice label={t('prompt.target')} value={target} options={PROMPT_TARGETS.map((value) => ({ value, label: TARGET_PROFILES[value].label }))} onChange={setTarget} testIdPrefix="change-target" />
+                  <Segmented label={t('prompt.target')} value={target} options={PROMPT_TARGETS.map((value) => ({ value, label: TARGET_PROFILES[value].label }))} onChange={setTarget} testIdPrefix="change-target" />
                   <span className="text-xs text-ink-400" data-testid="change-count">
                     {t('versions.changes', { n: changeCount })}
                   </span>
                 </div>
-                <pre dir="ltr" className="min-h-40 flex-1 overflow-auto bg-ink-950 px-5 py-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-ink-200" data-testid="change-prompt">
+                <pre dir="ltr" className="min-h-40 flex-1 overflow-auto bg-black/25 px-5 py-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-ink-200" data-testid="change-prompt">
                   {prompt}
                 </pre>
               </>

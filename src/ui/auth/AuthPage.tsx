@@ -3,9 +3,10 @@ import { useAuth } from '../../api/auth';
 import { LOCALES, nextLocale, useLocaleStore, useT, type MessageKey } from '../../i18n';
 import { icons } from '../icons';
 import { errorKey } from './errors';
+import { HoloStack } from './HoloStack';
 
 const inputClass =
-  'h-10 w-full rounded-md border border-ink-700 bg-ink-950 px-3 text-sm text-ink-100 placeholder:text-ink-500 transition-colors hover:border-ink-600 focus:border-ink-300 focus:outline-none';
+  'field h-11 px-3.5 text-sm';
 
 function AuthField({ id, label, hint, children }: { id: string; label: string; hint?: string; children: (props: { id: string; 'aria-describedby'?: string }) => ReactNode }) {
   return (
@@ -24,10 +25,11 @@ function AuthField({ id, label, hint, children }: { id: string; label: string; h
 }
 
 export function AuthLayout({ children }: { children: ReactNode }) {
+  const t = useT();
   const locale = useLocaleStore((state) => state.locale);
   const setLocale = useLocaleStore((state) => state.setLocale);
   return (
-    <div className="relative flex min-h-full flex-col bg-ink-950 [background-image:radial-gradient(var(--color-ink-800)_1px,transparent_1px)] [background-size:22px_22px]">
+    <div className="holo-backdrop flex min-h-full flex-col overflow-hidden">
       <header className="flex h-14 items-center justify-between px-5">
         <span className="flex items-center gap-2">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-7" />
@@ -38,8 +40,15 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <span lang={nextLocale(locale)}>{LOCALES[nextLocale(locale)].label}</span>
         </button>
       </header>
-      <main className="flex flex-1 items-center justify-center px-5 pb-16">{children}</main>
-      <footer className="pb-5 text-center font-mono text-[11px] text-ink-500">v{__APP_VERSION__}</footer>
+      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-5 pb-10 lg:grid-cols-[1.15fr_1fr] lg:px-10">
+        <section className="hidden lg:block">
+          <HoloStack />
+          <h2 className="mt-4 max-w-md text-[2rem] leading-[1.25] font-medium text-balance">{t('auth.pitchTitle')}</h2>
+          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink-300">{t('auth.pitchBody')}</p>
+        </section>
+        <div className="flex justify-center lg:justify-end">{children}</div>
+      </main>
+      <footer className="px-5 pb-5 text-center text-xs text-ink-500 lg:text-start">Intentora {__APP_VERSION__}</footer>
     </div>
   );
 }
@@ -74,11 +83,10 @@ export function AuthPage({ mode }: { mode: 'setup' | 'login' }) {
 
   return (
     <AuthLayout>
-      <form onSubmit={(event) => void submit(event)} className="w-full max-w-sm rounded-xl border border-ink-700 bg-ink-900/95 p-7 shadow-2xl shadow-black/60 backdrop-blur" data-testid={setup ? 'setup-form' : 'login-form'} noValidate>
-        <div className="mb-6 text-center">
-          <span className="mx-auto mb-4 grid size-11 place-items-center rounded-xl border border-ink-700 bg-ink-850 text-signal">{setup ? icons.shield : icons.key}</span>
-          <h1 className="text-lg font-semibold tracking-tight">{t(setup ? 'auth.setupTitle' : 'auth.loginTitle')}</h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-400">{t(setup ? 'auth.setupBody' : 'auth.loginBody')}</p>
+      <form onSubmit={(event) => void submit(event)} className="glass w-full max-w-[25rem] rounded-[28px] p-7 sm:p-9" data-testid={setup ? 'setup-form' : 'login-form'} noValidate>
+        <div className="mb-7">
+          <h1 className="text-2xl font-medium">{t(setup ? 'auth.setupTitle' : 'auth.loginTitle')}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-ink-300">{t(setup ? 'auth.setupBody' : 'auth.loginBody')}</p>
         </div>
 
         <div className="flex flex-col gap-4">
@@ -96,16 +104,16 @@ export function AuthPage({ mode }: { mode: 'setup' | 'login' }) {
         </div>
 
         {error && (
-          <p role="alert" className="mt-4 rounded-md border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-200" data-testid="auth-error">
+          <p role="alert" className="mt-4 rounded-xl border border-red-400/40 bg-red-950/60 px-3 py-2 text-sm text-red-200" data-testid="auth-error">
             {t(error)}
           </p>
         )}
 
-        <button type="submit" disabled={busy} className="mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-md bg-ink-100 text-sm font-semibold text-ink-950 transition-colors hover:bg-white disabled:opacity-60" data-testid="auth-submit">
+        <button type="submit" disabled={busy} className="foil mt-7 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-semibold disabled:opacity-60" data-testid="auth-submit">
           {busy && <span className="size-3.5 animate-spin rounded-full border-2 border-ink-950/30 border-t-ink-950" aria-hidden="true" />}
           {t(setup ? 'auth.submitSetup' : 'auth.submitLogin')}
         </button>
-        <p className="mt-5 flex items-center justify-center gap-1.5 text-xs text-ink-500">
+        <p className="mt-5 flex items-center gap-1.5 text-xs text-ink-400">
           {icons.database}
           {t('auth.storage')}
         </p>
@@ -118,10 +126,10 @@ export function OfflinePage({ onRetry }: { onRetry: () => void }) {
   const t = useT();
   return (
     <AuthLayout>
-      <div className="w-full max-w-sm rounded-xl border border-ink-700 bg-ink-900 p-7 text-center" data-testid="offline">
+      <div className="glass w-full max-w-[25rem] rounded-[28px] p-8" data-testid="offline">
         <h1 className="text-lg font-semibold">{t('auth.offlineTitle')}</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-400">{t('auth.offlineBody')}</p>
-        <button type="button" onClick={onRetry} className="mt-6 h-10 w-full rounded-md border border-ink-600 text-sm font-medium hover:bg-ink-800">
+        <button type="button" onClick={onRetry} className="mt-6 h-11 w-full rounded-xl border border-ink-600 text-sm font-medium hover:bg-ink-800">
           {t('auth.retry')}
         </button>
       </div>

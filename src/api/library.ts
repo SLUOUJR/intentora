@@ -18,7 +18,8 @@ export async function fetchSettings(): Promise<Settings | null> {
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {
-  await api('/api/settings', { method: 'PUT', body: settings });
+  // Survives the page closing, so the last change is not lost.
+  await api('/api/settings', { method: 'PUT', body: settings, keepalive: true });
 }
 
 export async function listVersions(projectId: string, signal?: AbortSignal): Promise<VersionSummary[]> {

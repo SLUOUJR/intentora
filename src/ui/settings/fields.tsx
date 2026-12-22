@@ -1,33 +1,13 @@
 import type { ReactNode } from 'react';
 
-export function Choice<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-  testIdPrefix,
-}: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: ReactNode }[];
-  onChange: (value: T) => void;
-  testIdPrefix?: string;
-}) {
+export function Range({ label, value, min, max, unit, onChange, testId }: { label: string; value: number; min: number; max: number; unit: string; onChange: (value: number) => void; testId?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-0.5 rounded-lg border border-ink-700 bg-ink-900 p-0.5" role="radiogroup" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={value === option.value}
-          data-testid={testIdPrefix ? `${testIdPrefix}-${option.value}` : undefined}
-          onClick={() => onChange(option.value)}
-          className={`rounded-md px-3 py-1.5 text-sm transition-colors ${value === option.value ? 'bg-ink-100 text-ink-950' : 'text-ink-300 hover:text-ink-100'}`}
-        >
-          {option.label}
-        </button>
-      ))}
+    <div className="flex items-center gap-3">
+      <input type="range" aria-label={label} data-testid={testId} value={value} min={min} max={max} onChange={(event) => onChange(event.target.valueAsNumber)} className="w-44 accent-signal" />
+      <span dir="ltr" className="w-12 text-end text-xs text-ink-300 tabular-nums">
+        {value}
+        {unit}
+      </span>
     </div>
   );
 }
@@ -55,7 +35,7 @@ export function Row({ title, hint, children }: { title: string; hint?: string; c
         <p className="text-sm font-medium text-ink-100">{title}</p>
         {hint && <p className="mt-0.5 text-xs leading-relaxed text-ink-400">{hint}</p>}
       </div>
-      <div className="flex shrink-0 items-center gap-2 max-md:max-w-full">{children}</div>
+      <div className="flex max-w-full shrink-0 items-center gap-2 overflow-x-auto">{children}</div>
     </div>
   );
 }

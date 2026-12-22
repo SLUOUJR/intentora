@@ -7,12 +7,16 @@ import './appearance.css';
 const ROOT_SIZE: Record<Settings['appearance']['scale'], string> = { compact: '14px', normal: '', large: '18px' };
 
 export function useAppearance(): void {
-  const { accent, scale, motion } = useSettings((state) => state.settings.appearance);
+  const appearance = useSettings((state) => state.settings.appearance);
   useEffect(() => {
     const { style, dataset } = document.documentElement;
-    if (accent) style.setProperty('--color-signal', accent);
-    else style.removeProperty('--color-signal');
-    style.fontSize = ROOT_SIZE[scale];
-    dataset.motion = motion;
-  }, [accent, scale, motion]);
+    if (appearance.accent) style.setProperty('--holo-sky', appearance.accent);
+    else style.removeProperty('--holo-sky');
+    style.setProperty('--glass-opacity', String(appearance.glassOpacity / 100));
+    style.setProperty('--glass-blur', `${appearance.glassBlur}px`);
+    style.setProperty('--holo-strength', String(appearance.hologram / 100));
+    style.fontSize = ROOT_SIZE[appearance.scale];
+    dataset.theme = appearance.theme;
+    dataset.motion = appearance.motion;
+  }, [appearance]);
 }

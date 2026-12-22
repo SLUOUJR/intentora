@@ -1,7 +1,7 @@
 import { useT } from '../../i18n';
 import { SITE_DIRECTIONS, type DesignTokens } from '../../model/schema';
 import { findPage, useEditor } from '../../store/projectStore';
-import { ColorInput, NumberInput, Section, SelectInput, TextInput } from '../controls';
+import { Button, ColorInput, NumberInput, Section, SelectInput, TextInput } from '../controls';
 import { icons } from '../icons';
 
 const PATH_PATTERN = /^\/[A-Za-z0-9\-_/]*$/;
@@ -10,7 +10,7 @@ export function PagePanel() {
   const t = useT();
   const project = useEditor((state) => state.project);
   const activePageId = useEditor((state) => state.activePageId);
-  const { mutate, deletePage } = useEditor.getState();
+  const { mutate, deletePage, matchDesktop } = useEditor.getState();
   const page = findPage(project, activePageId);
   const edit = (key: string, recipe: (draft: typeof page) => void) =>
     mutate((draft) => recipe(findPage(draft, activePageId)), `${activePageId}:${key}`);
@@ -37,6 +37,18 @@ export function PagePanel() {
         }}
       />
       <TextInput label={t('page.purpose')} value={page.purpose} multiline maxLength={4000} placeholder={t('page.purposePlaceholder')} onChange={(value) => edit('purpose', (draft) => void (draft.purpose = value))} />
+      <div className="flex flex-col gap-1.5" data-testid="mobile-layout">
+        <p className="text-xs text-ink-300">{t('page.mobileLayout')}</p>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="me-auto text-ink-100">{t(page.mobileLayout === 'auto' ? 'canvas.followsDesktop' : 'canvas.editedSeparately')}</span>
+          {page.mobileLayout === 'custom' && (
+            <Button variant="outline" onClick={matchDesktop} testId="match-desktop">
+              {t('page.matchDesktop')}
+            </Button>
+          )}
+        </div>
+        <p className="text-xs leading-relaxed text-ink-400">{t(page.mobileLayout === 'auto' ? 'page.mobileAutoHint' : 'page.mobileCustomHint')}</p>
+      </div>
     </Section>
   );
 }

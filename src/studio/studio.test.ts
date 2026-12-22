@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { settleProject } from '../model/bounds';
 import { createProject } from '../model/factory';
 import { createSampleProject } from '../model/sample';
 import { projectSchema, VIEWPORT_WIDTH, VIEWPORTS, type Page, type Project } from '../model/schema';
@@ -38,13 +39,25 @@ describe('change prompt', () => {
     home.elements = home.elements.filter((element) => element.name !== 'Footer');
 
     const prompt = generateChangePrompt(before, after, 'cursor');
-    expect(prompt).toContain('Token `--color-accent`: from `#f59e0b` to `#22c55e`.');
+    expect(prompt).toContain('Token `--color-accent`: from `#ffb35c` to `#22c55e`.');
     expect(prompt).toContain('Content: from “See the menu” to “Browse drinks”.');
     expect(prompt).toContain('Remove behavior: On hover: lifts');
     expect(prompt).toContain('Add behavior: On hover: gets a soft glow');
     expect(prompt).toContain('Remove Footer “Footer”');
     expect(prompt).not.toContain('Hero headline');
     expect(prompt).not.toContain('/menu`)\n\n- ');
+  });
+
+  it('describes a pushed-down layout once and ignores automatic mobile frames', () => {
+    const before = createSampleProject();
+    settleProject(before);
+    const after = structuredClone(before);
+    insertBlock(after, homeOf(after).id, createBuiltInBlock('navbar', after));
+    settleProject(after);
+    const [page] = compareProjects(before, after).pages;
+    expect(page?.lines).toHaveLength(1);
+    expect(page?.lines[0]).toContain('move down together by 72px');
+    expect(page?.elements.map((element) => element.kind)).toEqual(['added']);
   });
 
   it('describes new and removed pages', () => {
@@ -168,8 +181,8 @@ describe('palette', () => {
     applyPalette(project, createPalette('#7c3aed', 'light', 'triad'));
     const home = homeOf(project);
     expect(named(home, 'See the menu').style.fill).toBe(project.tokens.colors.primary);
-    expect(named(home, 'See the menu').style.textColor).toBe(project.tokens.colors.background);
-    expect(named(home, 'Hero').style.fill).toBe('#111113');
+    expect(named(home, 'See the menu').style.textColor).toBe(project.tokens.colors.surface);
+    expect(named(home, 'Hero').style.fill).toBe('#d5dfd6');
   });
 
   it('finds the main color of an image and ignores gray ones', () => {

@@ -7,8 +7,8 @@ describe('settings', () => {
   });
 
   it('replaces only the unreadable value', () => {
-    const settings = parseSettings({ appearance: { accent: 'red', scale: 'large' }, prompt: 'broken', shortcuts: { undo: 'mod+z' } });
-    expect(settings.appearance).toMatchObject({ accent: null, scale: 'large' });
+    const settings = parseSettings({ appearance: { accent: 'red', scale: 'large', glassOpacity: 5 }, prompt: 'broken', shortcuts: { undo: 'mod+z' } });
+    expect(settings.appearance).toMatchObject({ accent: null, scale: 'large', glassOpacity: 58 });
     expect(settings.prompt).toEqual(defaultSettings().prompt);
     expect(settings.shortcuts).toEqual({ undo: 'mod+z' });
   });

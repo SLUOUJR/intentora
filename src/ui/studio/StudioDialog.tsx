@@ -34,7 +34,7 @@ export function StudioDialog({ onClose }: { onClose: () => void }) {
               aria-current={tab === value ? 'page' : undefined}
               data-testid={`studio-tab-${value}`}
               onClick={() => openStudio(value)}
-              className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm transition-colors ${tab === value ? 'bg-ink-800 text-ink-100' : 'text-ink-400 hover:bg-ink-850 hover:text-ink-100'}`}
+              className={`flex shrink-0 items-center gap-2.5 rounded-[10px] px-3 py-2 text-start text-sm transition-colors ${tab === value ? 'lit' : 'text-ink-400 hover:bg-ink-850 hover:text-ink-100'}`}
             >
               <span className={tab === value ? 'text-signal' : ''}>{TAB_ICON[value]}</span>
               {t(`studio.${value}`)}

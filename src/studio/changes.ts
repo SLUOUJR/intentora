@@ -60,7 +60,30 @@ function frameChange(viewport: Viewport, before: Frame | null, after: Frame | nu
   return before && after ? change(`${label} position and size`, frameText(before), frameText(after)) : [];
 }
 
-function elementLines(before: CanvasElement, after: CanvasElement, previous: Project, next: Project): string[] {
+function isVerticalShift(before: Frame | null, after: Frame | null): boolean {
+  return Boolean(before && after && before.y !== after.y && before.x === after.x && before.width === after.width && before.height === after.height);
+}
+
+// Inserting or resizing a section pushes everything below it by the same amount.
+// That is one change to describe, not one per element.
+function sharedShifts(before: Page, after: Page, viewport: Viewport): { lines: string[]; shifted: Set<string> } {
+  const old = new Map(before.elements.map((element) => [element.id, element.frames[viewport]]));
+  const groups = new Map<number, CanvasElement[]>();
+  for (const element of after.elements) {
+    const from = old.get(element.id) ?? null;
+    const to = element.frames[viewport];
+    if (!from || !to || !isVerticalShift(from, to)) continue;
+    const distance = Math.round(to.y - from.y);
+    groups.set(distance, [...(groups.get(distance) ?? []), element]);
+  }
+  const shared = [...groups].filter(([, elements]) => elements.length > 1);
+  return {
+    lines: shared.map(([distance, elements]) => `${VIEWPORT_LABEL[viewport]}: these move ${distance > 0 ? 'down' : 'up'} together by ${Math.abs(distance)}px, keeping their layout: ${elements.map(elementLabel).join(', ')}.`),
+    shifted: new Set(shared.flatMap(([, elements]) => elements.map((element) => element.id))),
+  };
+}
+
+function elementLines(before: CanvasElement, after: CanvasElement, previous: Project, next: Project, skip: (viewport: Viewport) => boolean, mobileType: boolean): string[] {
   const color = (hex: string | null, project: Project) => colorReference(hex, project.tokens) ?? 'none';
   const oldBehavior = describeBehavior(before, previous);
   const newBehavior = describeBehavior(after, next);
@@ -68,12 +91,12 @@ function elementLines(before: CanvasElement, after: CanvasElement, previous: Pro
     ...change('Name', `“${inline(before.name)}”`, `“${inline(after.name)}”`),
     ...change('Component', before.component, after.component),
     ...change('Content', `“${inline(before.text)}”`, `“${inline(after.text)}”`),
-    ...VIEWPORTS.flatMap((viewport) => frameChange(viewport, before.frames[viewport], after.frames[viewport])),
+    ...VIEWPORTS.flatMap((viewport) => (skip(viewport) ? [] : frameChange(viewport, before.frames[viewport], after.frames[viewport]))),
     ...change('Background', color(before.style.fill, previous), color(after.style.fill, next)),
     ...change('Border', color(before.style.stroke, previous), color(after.style.stroke, next)),
     ...change('Text color', color(before.style.textColor, previous), color(after.style.textColor, next)),
     ...change('Font size', `${before.style.fontSize}px`, `${after.style.fontSize}px`),
-    ...change('Mobile font size', `${before.style.mobileFontSize ?? before.style.fontSize}px`, `${after.style.mobileFontSize ?? after.style.fontSize}px`),
+    ...(mobileType ? change('Mobile font size', `${before.style.mobileFontSize ?? before.style.fontSize}px`, `${after.style.mobileFontSize ?? after.style.fontSize}px`) : []),
     ...change('Corner radius', `${before.style.radius}px`, `${after.style.radius}px`),
     ...(before.imageData === after.imageData ? [] : [after.imageData ? 'The image was replaced.' : 'The image was removed; use a placeholder.']),
     ...oldBehavior.filter((line) => !newBehavior.includes(line)).map((line) => `Remove behavior: ${line}`),
@@ -89,13 +112,16 @@ function addedLines(element: CanvasElement, project: Project): string[] {
   return [...placement, ...elementDetail(element, project), ...describeBehavior(element, project).map((line) => `Behavior: ${line}`)];
 }
 
-function pageElements(before: Page, after: Page, previous: Project, next: Project): ElementChange[] {
+function pageElements(before: Page, after: Page, previous: Project, next: Project, shifted: Record<Viewport, Set<string>>): ElementChange[] {
+  const automatic = after.mobileLayout === 'auto';
   const old = new Map(before.elements.map((element) => [element.id, element]));
   const kept = new Set(after.elements.map((element) => element.id));
   const current = after.elements.flatMap((element): ElementChange[] => {
     const match = old.get(element.id);
     if (!match) return [{ kind: 'added', element, lines: addedLines(element, next) }];
-    const lines = elementLines(match, element, previous, next);
+    // An automatic mobile layout is derived from desktop, so its frames are not edits.
+    const skip = (viewport: Viewport) => shifted[viewport].has(element.id) || (automatic && viewport === 'mobile' && Boolean(match.frames.mobile) === Boolean(element.frames.mobile));
+    const lines = elementLines(match, element, previous, next, skip, !automatic);
     return lines.length ? [{ kind: 'changed', element, lines }] : [];
   });
   const removed = before.elements.filter((element) => !kept.has(element.id)).map((element): ElementChange => ({ kind: 'removed', element, lines: [] }));
@@ -108,12 +134,16 @@ export function compareProjects(before: Project, after: Project): ProjectChanges
   const pages = after.pages.flatMap((page): PageChange[] => {
     const match = old.get(page.id);
     if (!match) return [{ kind: 'added', page, lines: [], elements: [] }];
+    const desktop = sharedShifts(match, page, 'desktop');
+    const mobile = page.mobileLayout === 'auto' ? { lines: [], shifted: new Set<string>() } : sharedShifts(match, page, 'mobile');
     const lines = [
       ...change('Page name', `“${inline(match.name)}”`, `“${inline(page.name)}”`),
       ...change('Route', `\`${match.path}\``, `\`${page.path}\``),
       ...change('Purpose', `“${inline(match.purpose)}”`, `“${inline(page.purpose)}”`),
+      ...desktop.lines,
+      ...mobile.lines,
     ];
-    const elements = pageElements(match, page, before, after);
+    const elements = pageElements(match, page, before, after, { desktop: desktop.shifted, mobile: mobile.shifted });
     return lines.length || elements.length ? [{ kind: 'changed', page, lines, elements }] : [];
   });
   const removed = before.pages.filter((page) => !kept.has(page.id)).map((page): PageChange => ({ kind: 'removed', page, lines: [], elements: [] }));
@@ -147,6 +177,7 @@ export function generateChangePrompt(before: Project, after: Project, target: Pr
     '- Edit the existing code. Do not regenerate pages or components that are not listed.',
     '- Keep everything not mentioned here exactly as it is: layout, copy, styles and behavior.',
     '- Positions are sketch coordinates on a 1440px desktop and a 390px mobile canvas. Translate them to the existing responsive layout, not to absolute positioning.',
+    '- Unless a mobile change is listed, the mobile layout follows desktop: same order, stacked in one column.',
     '- If a listed “from” value does not match the current code, apply the “to” value and mention the difference.',
     '',
     ...[houseRulesSection(houseRules)].filter(Boolean),

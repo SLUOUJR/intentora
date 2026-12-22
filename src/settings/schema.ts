@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { SITE_DIRECTIONS } from '../model/schema.js';
 import { PROMPT_TARGETS } from '../prompt/targets.js';
 
+export const THEMES = ['spectrum', 'aurora', 'ember', 'graphite'] as const;
 export const UI_SCALES = ['compact', 'normal', 'large'] as const;
 export const MOTION_LEVELS = ['system', 'full', 'reduced'] as const;
 export const START_VIEWPORTS = ['auto', 'desktop', 'mobile'] as const;
@@ -21,7 +22,11 @@ export const settingsSchema = z.object({
     accent: hexColor.nullable().catch(null),
     scale: z.enum(UI_SCALES).catch('normal'),
     motion: z.enum(MOTION_LEVELS).catch('system'),
-    glass: z.number().int().min(0).max(100).catch(60),
+    theme: z.enum(THEMES).catch('spectrum'),
+    // Below 30% the panels stop being readable over a bright site.
+    glassOpacity: z.number().int().min(30).max(100).catch(58),
+    glassBlur: z.number().int().min(0).max(40).catch(22),
+    hologram: z.number().int().min(0).max(100).catch(100),
   }),
   canvas: section({
     grid: z.enum(GRID_STYLES).catch('dots'),

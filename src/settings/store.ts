@@ -51,11 +51,19 @@ export const useSettings = create<SettingsStore>((set, get) => ({
     writeCache(settings);
     set({ settings });
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      saveSettings(get().settings).then(
-        () => set({ saveFailed: false }),
-        () => set({ saveFailed: true }),
-      );
-    }, SAVE_DELAY_MS);
+    timer = setTimeout(save, SAVE_DELAY_MS);
   },
 }));
+
+function save(): void {
+  clearTimeout(timer);
+  timer = undefined;
+  saveSettings(useSettings.getState().settings).then(
+    () => useSettings.setState({ saveFailed: false }),
+    () => useSettings.setState({ saveFailed: true }),
+  );
+}
+
+window.addEventListener('pagehide', () => {
+  if (timer !== undefined) save();
+});
