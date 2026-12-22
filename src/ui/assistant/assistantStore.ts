@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { AssistantAction } from '../../ai/assistant/actions';
 import { applyActions, type AppliedActions } from '../../ai/assistant/apply';
-import { BUSINESS_TYPES, type BusinessType } from '../../ai/assistant/content';
+import { FEATURED_TYPES, type BusinessType } from '../../ai/assistant/content';
 import { ASSISTANT } from '../../ai/assistant/identity';
 import { askModel } from '../../ai/assistant/model';
 import { buildActions, detectLocale, understand } from '../../ai/assistant/skills';
@@ -107,7 +107,7 @@ export const useAssistant = create<AssistantState>((set, get) => {
   };
 
   const askBusiness = (locale: Locale) =>
-    say(locale, 'assistant.askBusiness', { choices: BUSINESS_TYPES.map((type) => ({ label: translate(locale, `assistant.try.build.${type}`), run: () => build(type, locale) })) });
+    say(locale, 'assistant.askBusiness', { choices: FEATURED_TYPES.map((type) => ({ label: translate(locale, `assistant.try.build.${type}`), run: () => build(type, locale) })) });
 
   const confirmBuild = (actions: AssistantAction[], locale: Locale) =>
     say(locale, 'assistant.confirmBuild', {

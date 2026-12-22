@@ -36,6 +36,8 @@ export function readPhrase(raw: string): Phrase {
     const bare = word.replace(PREFIX, '');
     words.add(bare);
     words.add(bare.replace(PREFIX, ''));
+    // The first lam of a word that starts with one merges into the prefix, as in للعبة.
+    if (word.startsWith('لل')) words.add(word.slice(1));
   }
   return { raw, text, words };
 }

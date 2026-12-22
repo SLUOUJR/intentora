@@ -1,10 +1,10 @@
 import type { Project } from '../../model/schema';
 import { checkProject } from '../../quality/check';
 import type { AssistantAction } from './actions';
-import { BUSINESS_TYPES, type BusinessType } from './content';
+import { FEATURED_TYPES, type FeaturedType } from './content';
 import { pageBlocks } from './arrange';
 
-export type SuggestionId = `build.${BusinessType}` | 'run' | 'fix' | 'animate' | 'faq' | 'contact' | 'holographic' | 'export';
+export type SuggestionId = `build.${FeaturedType}` | 'run' | 'fix' | 'animate' | 'faq' | 'contact' | 'holographic' | 'export';
 
 export interface Suggestion {
   id: SuggestionId;
@@ -17,7 +17,7 @@ const MAX_SUGGESTIONS = 4;
 // Reads the current design and offers the most useful next steps for it.
 export function suggestNext(project: Project, activePageId: string): Suggestion[] {
   const elements = project.pages.flatMap((page) => page.elements);
-  if (elements.length === 0) return BUSINESS_TYPES.map((type) => ({ id: `build.${type}`, actions: null }));
+  if (elements.length === 0) return FEATURED_TYPES.map((type) => ({ id: `build.${type}`, actions: null }));
 
   const page = project.pages.find((candidate) => candidate.id === activePageId) ?? project.pages[0];
   const suggestions: Suggestion[] = [{ id: 'run', actions: [{ type: 'open', what: 'run' }] }];
