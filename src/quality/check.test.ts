@@ -41,8 +41,12 @@ describe('spec check', () => {
 
   it('flags pages nothing links to', () => {
     const project = createSampleProject();
-    project.pages[0]!.elements.forEach((element) => (element.behavior.click.action = 'none'));
-    expect(checkProject(project).some((finding) => finding.code === 'pageUnreachable' && finding.pageId === project.pages[1]!.id)).toBe(true);
+    const unreachable = () => checkProject(project).some((finding) => finding.code === 'pageUnreachable' && finding.pageId === project.pages[1]!.id);
+    for (const element of project.pages.flatMap((page) => page.elements)) element.behavior.click.action = 'none';
+    // The navigation bar still names the page, which counts as a link.
+    expect(unreachable()).toBe(false);
+    for (const element of project.pages.flatMap((page) => page.elements)) if (element.component === 'navbar') element.text = 'Lumen';
+    expect(unreachable()).toBe(true);
   });
 });
 

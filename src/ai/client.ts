@@ -16,6 +16,8 @@ export interface CompletionRequest {
   system: string;
   user: string;
   maxTokens?: number;
+  // Describes the expected JSON. Used by runtimes that can enforce it.
+  jsonSchema?: object;
   timeoutMs?: number;
   signal?: AbortSignal;
 }
@@ -23,6 +25,8 @@ export interface CompletionRequest {
 const REQUEST_TIMEOUT_MS = 120_000;
 const MAX_RESPONSE_CHARS = 400_000;
 const DEFAULT_MAX_TOKENS = 4096;
+// Ollama defaults to 4k tokens on most laptops, too small for a design plus a reply.
+const LOCAL_CONTEXT_TOKENS = 8192;
 
 function joinUrl(base: URL, path: string): string {
   return `${base.href.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
@@ -150,6 +154,33 @@ export async function complete(settings: AiSettings, request: CompletionRequest)
       request.timeoutMs,
     );
     return extractCompletionText(protocol, body);
+  }
+
+  // Ollama's own endpoint can enforce a schema, widen the context and skip
+  // thinking, which its OpenAI-compatible one does not do reliably.
+  if (settings.providerId === 'ollama' && request.jsonSchema) {
+    const body = await send(
+      new URL('/api/chat', base).href,
+      {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({
+          model,
+          stream: false,
+          think: false,
+          format: request.jsonSchema,
+          options: { num_ctx: LOCAL_CONTEXT_TOKENS, num_predict: maxTokens, temperature: 0.2 },
+          messages: [
+            { role: 'system', content: request.system },
+            { role: 'user', content: request.user },
+          ],
+        }),
+      },
+      request.signal,
+      request.timeoutMs,
+    );
+    const { message, done_reason: finish_reason } = asRecord(body);
+    return extractCompletionText('openai', { choices: [{ message, finish_reason }] });
   }
 
   const body = await send(

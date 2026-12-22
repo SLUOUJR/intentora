@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 
 const TTL_MS = 60 * 60 * 1000;
 const PER_USER = 5;
-export const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
+// Uploaded images are embedded in the page, so this follows the project size limit.
+export const MAX_PREVIEW_BYTES = 12 * 1024 * 1024;
 
 interface Preview {
   userId: string;

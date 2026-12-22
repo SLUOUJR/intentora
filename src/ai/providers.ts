@@ -23,7 +23,7 @@ export const PROVIDERS = {
   mistral: { label: 'Mistral', protocol: 'openai', baseUrl: 'https://api.mistral.ai/v1', requiresKey: true, modelHint: 'mistral-…' },
   deepseek: { label: 'DeepSeek', protocol: 'openai', baseUrl: 'https://api.deepseek.com/v1', requiresKey: true, modelHint: 'deepseek-…' },
   xai: { label: 'xAI', protocol: 'openai', baseUrl: 'https://api.x.ai/v1', requiresKey: true, modelHint: 'grok-…' },
-  ollama: { label: 'Ollama (local)', protocol: 'openai', baseUrl: 'http://localhost:11434/v1', requiresKey: false, modelHint: 'llama3.2, qwen3, …' },
+  ollama: { label: 'Ollama (local)', protocol: 'openai', baseUrl: 'http://localhost:11434/v1', requiresKey: false, modelHint: 'qwen3.5:4b, …' },
   lmStudio: { label: 'LM Studio (local)', protocol: 'openai', baseUrl: 'http://localhost:1234/v1', requiresKey: false, modelHint: 'loaded model id' },
   custom: { label: 'OpenAI-compatible', protocol: 'openai', baseUrl: '', requiresKey: false, modelHint: 'model id' },
 } as const satisfies Record<string, ProviderPreset>;

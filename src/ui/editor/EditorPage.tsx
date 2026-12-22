@@ -7,6 +7,7 @@ import { useAutosave } from '../../persistence/useAutosave';
 import { navigate } from '../../router';
 import { useEditor } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
+import { Assistant } from '../assistant/Assistant';
 import { CanvasView } from '../canvas/CanvasView';
 import { Button } from '../controls';
 import { Inspector } from '../inspector/Inspector';
@@ -98,6 +99,7 @@ export function EditorPage({ projectId }: { projectId: string }) {
         <main className="relative min-w-0 flex-1" data-tour="canvas">
           <Toolbar />
           <CanvasView />
+          <Assistant />
         </main>
         {!compact && <Inspector />}
       </div>

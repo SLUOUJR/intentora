@@ -1,4 +1,5 @@
 import { VIEWPORTS, VIEWPORT_WIDTH, type CanvasElement, type Page, type Project, type Viewport } from '../model/schema';
+import { menuLabels, menuPage } from '../site/targets';
 
 export type Severity = 'error' | 'warning' | 'tip';
 
@@ -120,6 +121,12 @@ export function checkProject(project: Project): Finding[] {
   for (const page of project.pages) {
     for (const element of page.elements) {
       if (element.behavior.click.action === 'navigate' && element.behavior.click.targetPageId) reachable.add(element.behavior.click.targetPageId);
+      if (element.component === 'navbar') {
+        for (const label of menuLabels(element.text)) {
+          const linked = menuPage(project, label);
+          if (linked) reachable.add(linked.id);
+        }
+      }
     }
   }
 

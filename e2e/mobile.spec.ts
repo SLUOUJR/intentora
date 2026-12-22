@@ -11,7 +11,7 @@ test.describe('desktop onboarding', () => {
     await expect(tour.locator('[data-side]')).not.toHaveAttribute('data-side', 'center');
 
     for (let step = 0; step < 20 && (await page.getByTestId('tour-skip').isVisible()); step += 1) await page.getByTestId('tour-next').click();
-    await expect(tour).toContainText('Build with AI');
+    await expect(tour).toContainText('Run the site');
     await page.getByTestId('tour-next').click();
     await expect(tour).toBeHidden();
 
