@@ -27,9 +27,9 @@ test('builds an Arabic site from one sentence, runs it and exports it without an
   await expect(site.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(site.getByRole('heading', { level: 1 })).toBeVisible();
 
-  await site.getByRole('link', { name: 'احجز طاولة' }).click();
+  // Pressed by keyboard: the browser can hand a mouse click to the editor while the sandboxed frame is new.
+  await site.getByRole('link', { name: 'احجز طاولة' }).press('Enter');
   await expect(page.getByTestId('site-route')).toHaveValue(/.+[^/]$/);
-  // Pressed by keyboard: a click after auto-scrolling misses inside a scaled cross-process frame.
   await site.getByRole('button', { name: 'إرسال' }).press('Enter');
   await expect(site.getByText('اكتب اسمك.')).toBeVisible();
   await site.getByLabel('الاسم').fill('نورة');
