@@ -762,7 +762,7 @@ export const en = {
   'whatsNew.settings': 'Make it yours: interface themes, glass and light, snap to grid, prompt defaults and shortcuts, saved with your account.',
   'whatsNew.design': 'A glass, holographic look made for Intentora, on every screen, in English and Arabic.',
   'whatsNew.devices': 'Desktop shows in a browser frame and mobile in a phone frame, at true size. Mobile follows your desktop design until you edit it yourself.',
-  'whatsNew.frame': 'Elements stay inside the site: drawing, moving and resizing stop at its edges.',
+  'whatsNew.drawing': 'Draw complete pages: circles, gradients, shadows, typing on the canvas and alignment guides. Elements stay inside the site.',
 } as const;
 
 export type MessageKey = keyof typeof en;

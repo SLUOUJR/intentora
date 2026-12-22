@@ -8,6 +8,9 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 
 - Ora, the built-in assistant: ask in English or Arabic to build a site, add pages and sections, change the look, add motion or fix gaps. It works offline with no key; a free local model or your own key is optional. Each request is one undo step.
 - Run site: the design runs as a real site at desktop, tablet and phone sizes, with every page and behavior, and exports as one HTML file without AI.
+- Drawing tools: circles, typing straight on the canvas, gradients, shadows, opacity, font weight, text alignment and line height.
+- Alignment guides (can be turned off in Settings), align and distribute, copy, cut and paste, bring to front and send to back.
+- Page height, with a button that makes the page longer. Colors can be typed as hex, and font names are suggested.
 - Change prompts: save versions and get a prompt with only what changed.
 - Section library with behavior included, plus your own saved sections.
 - Motion timeline with page styles.
@@ -38,12 +41,17 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 - Component labels show on hover only, and behavior marks sit inside their element.
 - Tablets and windows narrower than 1024px use the touch layout, and the side panels are slimmer on small laptops, so the canvas always has room.
 - Every dialog shares the same header with a close button and a footer layout that stays tidy on phones.
+- The editor loads the project's fonts from Google Fonts, so text wraps on the canvas as it does on the site. This is a new outside request; without a connection the bundled font is used.
+- On mobile, overlapping shapes stay one picture and columns are read one at a time.
 - A navigation bar that names a page now counts as a link to it in the spec check.
 - Numbers always use Latin digits, whatever the device language.
 
 ### Fixed
 
 - The exit button of the behavior preview was squashed on phones.
+- Half-typed numbers and cleared names no longer jump back while editing.
+- The contrast check reads the shape under the text.
+- A dialog's close button is no longer covered by its content.
 - Keyboard shortcuts work on Arabic keyboards.
 - The editor is ready the moment it appears: a first shortcut or drawing is no longer lost, and the first edit is always saved.
 - Pinch to zoom no longer stops when a finger lands on an element.
