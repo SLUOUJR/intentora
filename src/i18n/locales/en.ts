@@ -531,6 +531,8 @@ export const en = {
   'whatsNew.accounts': 'Sign in with your own account. Projects are stored in a database on your computer and open on every device you sign in on.',
   'whatsNew.projects': 'A projects page to create, search, duplicate, export and delete projects. A project saved in this browser is copied in automatically.',
   'whatsNew.touch': 'Easier on phones: tap an element to select it before dragging, one finger scrolls the canvas, and the example fits the phone screen.',
+  'whatsNew.assistant': 'Meet Ora, the built-in assistant. Ask for a site, a section or a new look in English or Arabic, with no key needed.',
+  'whatsNew.site': 'Run the design as a real site at desktop, tablet and phone sizes, then export it as one HTML file.',
   'whatsNew.design': 'A glass, holographic look made for Intentora, on every screen, in English and Arabic.',
   'whatsNew.devices': 'Desktop shows in a browser frame and mobile in a phone frame, at true size. Mobile follows your desktop design until you edit it yourself.',
   'whatsNew.frame': 'Elements stay inside the site: drawing, moving and resizing stop at its edges.',

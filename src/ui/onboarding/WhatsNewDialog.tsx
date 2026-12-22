@@ -4,7 +4,7 @@ import { Button } from '../controls';
 import { icons } from '../icons';
 import { Modal, ModalHeader } from '../Modal';
 
-const HIGHLIGHTS: MessageKey[] = ['whatsNew.design', 'whatsNew.devices', 'whatsNew.frame', 'whatsNew.accounts', 'whatsNew.projects', 'whatsNew.touch'];
+const HIGHLIGHTS: MessageKey[] = ['whatsNew.assistant', 'whatsNew.site', 'whatsNew.design', 'whatsNew.devices', 'whatsNew.frame', 'whatsNew.accounts', 'whatsNew.projects', 'whatsNew.touch'];
 
 export function WhatsNewDialog({ onClose }: { onClose: () => void }) {
   const t = useT();

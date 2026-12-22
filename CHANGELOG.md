@@ -6,6 +6,8 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 
 ### Added
 
+- Ora, the built-in assistant: ask in English or Arabic to build a site, add pages and sections, change the look, add motion or fix gaps. It works offline with no key; a free local model or your own key is optional. Each request is one undo step.
+- Run site: the design runs as a real site at desktop, tablet and phone sizes, with every page and behavior, and exports as one HTML file without AI.
 - Holographic glass theme across every screen, with a new sign-in page. Its colors, blur and opacity are CSS custom properties in `src/index.css`.
 - Device frames: desktop pages show in a browser window and mobile pages in a phone, with a guide at the end of the first screen. Switching device moves each element from one layout to the other.
 - The preview scrolls the page inside the device at its real screen size.
@@ -29,6 +31,7 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 - Component labels show on hover only, and behavior marks sit inside their element.
 - Tablets and windows narrower than 1024px use the touch layout, and the side panels are slimmer on small laptops, so the canvas always has room.
 - Every dialog shares the same header with a close button and a footer layout that stays tidy on phones.
+- A navigation bar that names a page now counts as a link to it in the spec check.
 - Numbers always use Latin digits, whatever the device language.
 
 ### Fixed

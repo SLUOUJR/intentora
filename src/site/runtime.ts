@@ -43,7 +43,7 @@ export const SITE_RUNTIME = String.raw`(function () {
   }
 
   function route() {
-    var wanted = decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
+    var wanted = location.hash.slice(1) || '/';
     var page = pages.find(function (candidate) { return candidate.dataset.route === wanted; }) || pages[0];
     pages.forEach(function (candidate) { candidate.hidden = candidate !== page; });
     doc.title = page.dataset.title;

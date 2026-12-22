@@ -311,7 +311,7 @@ class SiteCompiler {
       if (label) attributes.push(`aria-label="${escapeHtml(label)}"`);
       // HTML forbids a control inside a control, so an inner one is a plain clickable box.
       if (insideControl) return { tag: 'div', attributes };
-      if (action.act === 'route') return { tag: 'a', attributes: [...attributes, `href="#${this.routeOf(element)}"`] };
+      if (action.act === 'route') return { tag: 'a', attributes: [...attributes, `href="#${escapeHtml(this.routeOf(element))}"`] };
       if (action.act === 'link') return { tag: 'a', attributes: [...attributes, `href="${escapeHtml(externalUrl(element.behavior.click.target) ?? '')}"`, 'target="_blank"', 'rel="noopener noreferrer"'] };
       if (element.component === 'button' || element.shape === 'text') return { tag: 'button', attributes: [...attributes, 'type="button"'] };
       // Cards and sections can hold blocks that are not allowed inside a button.
