@@ -31,6 +31,8 @@ e2e/            Playwright tests, run against a production build with a temporar
 
 - Geometry lives in `element.frames.desktop` and `element.frames.mobile`; `null` means hidden on that viewport.
 - Every edit goes through `useEditor().mutate`, which clones the project, records undo history, and coalesces rapid edits that share a key.
+- `settleProject` (`src/model/bounds.ts`) runs after every edit and on load: it keeps each frame inside its viewport and grows the page to fit. Canvas gestures use `limitMove` and `containFrame` from the same file, so what is dragged matches what is stored.
+- `page.mobileLayout` is `auto` or `custom`. On `auto`, `arrangeMobile` (`src/model/responsive.ts`) rebuilds the mobile frames from desktop after each edit. Moving or resizing something on mobile sets `custom`, and `matchDesktop()` sets it back. Files saved before this field existed load as `custom`, so their mobile layout is never overwritten.
 - Nesting in the prompt is inferred from geometry: an element fully inside a larger rectangle or image becomes its child.
 
 ### Server
@@ -62,9 +64,17 @@ Konva (MIT) was chosen over the tldraw SDK because tldraw requires a license key
 - `KNOWLEDGE` in `model.ts` must stay small: it shares an 8k-token window with the design and the answer on local models.
 - The assistant's name lives in `identity.ts`.
 
+## Theme
+
+- There are two materials. Glass (`glass`, `glass-strong` over the canvas, `glass-menu` for a menu opened from other glass) is for surfaces. Foil (`foil`) is for the one primary action on a screen and the active tool, nothing else. `lit` marks a selected row or tab, and `field` styles inputs.
+- Colors, blur, opacity and backdrop are custom properties on `:root` in `src/index.css`. Components use them through the classes above or the Tailwind color tokens, never as literal values.
+- Konva cannot read custom properties, so canvas colors live in `src/ui/canvas/theme.ts`.
+- `ink-600` to `ink-850` are translucent. Anything that must hide what is behind it needs a glass class or `ink-950`.
+- Motion respects `prefers-reduced-motion`.
+
 ## Layout and onboarding
 
-- `useCompactLayout()` (max-width 767px) switches to the phone shell: `MobileNav` and `Sheet` replace the side panels, and the toolbar moves to the bottom. Panel content (`PagesPanel`, `LayersPanel`, `InspectorContent`) is shared between both layouts.
+- `useCompactLayout()` (max-width 1023px, the same value as the `md` breakpoint in `src/index.css`) switches to the phone shell: `MobileNav` and `Sheet` replace the side panels, and the toolbar moves to the bottom. Panel content (`PagesPanel`, `LayersPanel`, `InspectorContent`) is shared between both layouts.
 - Tour targets are `data-tour` attributes; steps whose target is not rendered are skipped. Onboarding flags live in `src/ui/onboarding/flags.ts`. End-to-end tests start through `resetApp` in `e2e/support.ts`, which marks onboarding as seen unless the test is about it.
 - The version shown in the UI comes from `package.json` through `__APP_VERSION__`. Every release adds a `CHANGELOG.md` entry and updates the What's new highlights.
 

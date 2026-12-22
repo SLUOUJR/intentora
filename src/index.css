@@ -8,6 +8,8 @@
   Everything themable is a custom property on :root.
 */
 @theme {
+  --breakpoint-md: 64rem;
+
   --font-sans: 'Readex Pro Variable', 'Segoe UI', 'Noto Sans Arabic', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
 

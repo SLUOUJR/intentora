@@ -110,7 +110,7 @@ export function LayersPanel() {
 
 export function Sidebar() {
   return (
-    <aside className="glass flex w-60 shrink-0 flex-col overflow-hidden rounded-[20px]">
+    <aside className="glass flex w-52 shrink-0 flex-col xl:w-60 overflow-hidden rounded-[20px]">
       <div data-tour="pages">
         <PagesPanel />
       </div>

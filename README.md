@@ -18,11 +18,12 @@ Sketch-to-code tools turn a static picture into markup, but the behavior gets lo
 
 - **Behavior panel for every element**: appearance trigger (on load, on scroll, after a delay, on an event), animation with duration and easing, hover effect, click action (navigate to a page, open a modal, toggle, submit, scroll, external link) with feedback, empty/loading/error states, and free notes.
 - **Free sketching with smart conversion**: draw rectangles, text, images and lines, then accept a suggested component (navbar, hero, button, input, card, footer and more) or pick one from 14 component types.
-- **Desktop and mobile for the same page**: every element carries its behavior across both canvases, with its own position and size per viewport, or hidden on one of them.
+- **Desktop and mobile for the same page**: the desktop view sits in a browser window and the mobile view in a phone, both at true screen size. The mobile page arranges itself from the desktop design until you move something on it, and one button lets it follow desktop again. Every element keeps its behavior on both, and can be hidden on one of them.
+- **Everything stays inside the site**: drawing, moving and resizing stop at the edges, and the page grows when you place something below its end.
 - **Prompts tailored per tool**: Claude Code, Cursor, v0 and Lovable each get a structure that suits how they work.
 - **Design tokens**: a project palette, fonts and radius, applied on the canvas and emitted as CSS variables in the prompt.
 - **Arabic and RTL first**: the interface switches between English and Arabic, and the prompt states language and direction explicitly, including how to mirror layout and motion.
-- **Live behavior preview**: press `P` to play the page. Delayed and scroll-triggered elements enter with their real timing and motion, hover effects react, click feedback plays, and navigation buttons move to their target page.
+- **Live behavior preview**: press `P` to play the page. Delayed and scroll-triggered elements enter with their real timing and motion, the page scrolls inside its device, hover effects react, click feedback plays, and navigation buttons move to their target page.
 - **Spec check**: a health score and a list of gaps the builder would otherwise guess at: buttons with no action, missing targets, insecure links, missing empty/error states, WCAG text contrast, off-canvas elements, mobile tap targets under 44px, and pages nothing links to. Each item jumps to the element.
 - **Behavior patterns**: start an element from a proven pattern (primary call to action, sticky navigation, delayed promo, reveal on scroll, loaded list, form field, modal trigger), or copy one element's behavior onto another.
 - **Navigation flow**: page-to-page links become a Mermaid flowchart inside the prompt.
@@ -30,17 +31,17 @@ Sketch-to-code tools turn a static picture into markup, but the behavior gets lo
 - **Ora, the built-in assistant**: ask in English or Arabic to build a full site, add pages and sections, change the look, add motion or fix gaps. It works offline with no key; a free local model (Ollama, LM Studio) or your own key adds open conversation.
 - **Run the site**: the design runs as a real site at desktop, tablet and phone sizes and exports as one HTML file, with no AI. Forms validate and show a result but do not deliver messages.
 - **Build with AI**: turn the whole design into one complete HTML file, every page and behavior included, with a live preview, copy and download. The preview runs in a sandboxed frame with no network access.
-- **Works on phones**: under 768px the editor switches to a phone layout with a full-screen canvas, tools at the bottom, slide-up panels for pages, layers and the inspector, and pinch to zoom.
+- **Works on phones and tablets**: under 1024px the editor switches to a phone layout with a full-screen canvas, tools at the bottom, slide-up panels for pages, layers and the inspector, and pinch to zoom.
 - **Guided tour**: on first visit, callouts with arrows point at each part of the editor. Replay it any time from the help button or *Guide*.
 - **Self-hosted with accounts**: sign in and keep every project in a SQLite database that ships with the app, so the same work opens on your computer and your phone. No external service is involved, and projects can be exported and imported as JSON files.
+
+![The same page in the phone frame](docs/screenshots/device-mobile.png)
 
 ![Projects page](docs/screenshots/projects.png)
 
 ![Behavior panel](docs/screenshots/behavior.png)
 
 ![Spec check](docs/screenshots/spec-check.png)
-
-![Build with AI](docs/screenshots/build-with-ai.png)
 
 <p>
   <img src="docs/screenshots/mobile-canvas.png" alt="Phone layout" width="240">

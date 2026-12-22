@@ -96,7 +96,7 @@ export function EditorPage({ projectId }: { projectId: string }) {
       <TopBar saveStatus={saveStatus} compact={compact} />
       <div className="flex min-h-0 flex-1 gap-2.5">
         {!compact && <Sidebar />}
-        <main className="relative min-w-0 flex-1" data-tour="canvas">
+        <main className="@container relative min-w-0 flex-1" data-tour="canvas">
           <Toolbar />
           <CanvasView />
           <Assistant />

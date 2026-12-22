@@ -56,7 +56,7 @@ export function InspectorContent() {
 export function Inspector() {
   const t = useT();
   return (
-    <aside className="glass flex w-[19rem] shrink-0 flex-col overflow-hidden rounded-[20px]" aria-label={t('inspector.element')} data-tour="inspector">
+    <aside className="glass flex w-64 shrink-0 flex-col xl:w-[19rem] overflow-hidden rounded-[20px]" aria-label={t('inspector.element')} data-tour="inspector">
       <InspectorContent />
     </aside>
   );
