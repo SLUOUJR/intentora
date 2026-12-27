@@ -65,12 +65,15 @@ export function addressOf({ trustProxy }: Services, context: Context): string {
 
 // A stolen open session must not be enough for changes that lock the real person out.
 export async function confirmIdentity({ db, twoFactor, limits }: Services, user: SessionUser, input: unknown): Promise<void> {
-  limitTo(limits.account, `confirm:${user.id}`);
+  const key = `confirm:${user.id}`;
+  limitTo(limits.login, key);
   const parsed = identitySchema.safeParse(input);
   if (!parsed.success) throw new HttpError(422, 'invalidCredentials');
   const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id) as { password_hash: string };
   if (!(await verifyPassword(parsed.data.password, row.password_hash))) throw new HttpError(401, 'invalidLogin');
-  if (!twoFactor.isEnabled(user.id)) return;
-  if (!parsed.data.code) throw new HttpError(401, 'codeRequired');
-  if (!twoFactor.verify(user.id, parsed.data.code)) throw new HttpError(401, 'invalidCode');
+  if (twoFactor.isEnabled(user.id)) {
+    if (!parsed.data.code) throw new HttpError(401, 'codeRequired');
+    if (!twoFactor.verify(user.id, parsed.data.code)) throw new HttpError(401, 'invalidCode');
+  }
+  limits.login.refund(key);
 }

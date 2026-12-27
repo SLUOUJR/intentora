@@ -100,8 +100,8 @@ async function logIn(services: Services, context: Context): Promise<void> {
     }
     limits.login.reset(`code:${row.id}`);
   }
-  limits.login.reset(`login:${address}`);
-  limits.account.reset(`login:${username.toLowerCase()}`);
+  limits.login.refund(`login:${address}`);
+  limits.account.refund(`login:${username.toLowerCase()}`);
   record(db, 'login', { actorId: row.id, address });
   sendJson(context.response, 200, { user: { id: row.id, username: row.username, role: row.role } }, startSession(services, context, row.id));
 }

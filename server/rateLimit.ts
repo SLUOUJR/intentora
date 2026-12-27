@@ -26,6 +26,13 @@ export class RateLimiter {
     return window.count > this.limit ? Math.ceil((window.resetAt - now) / 1000) : 0;
   }
 
+  // Takes one hit back after a success. A full reset would let someone clear their
+  // failed guesses at other accounts by signing in to their own.
+  refund(key: string): void {
+    const window = this.windows.get(key);
+    if (window && window.count > 0) window.count -= 1;
+  }
+
   reset(key: string): void {
     this.windows.delete(key);
   }

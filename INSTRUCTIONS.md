@@ -15,7 +15,8 @@ Working rules for anyone, human or tool, changing this repository.
 ## Architecture
 
 ```
-server/         Node server: accounts, sessions, projects, build previews, static files
+server/         Node server: accounts, plans, admin, sessions, projects, build previews, static files
+scripts/        release archive and its file list
 src/
   model/        zod schemas (source of truth for types and import validation), factories, component heuristics, sample project
   store/        Zustand editor store: project, selection, viewport, tool, undo history
@@ -47,8 +48,18 @@ e2e/            Playwright tests, run against a production build with a temporar
 - Schema changes are appended to `MIGRATIONS` in `server/db.ts` and never edited once released.
 - SQLite has no row-level security, so every project query filters by `user_id`. Keep that true for any new table that holds user data.
 - State-changing requests need the `x-intentora` header and a JSON body, which a cross-site form cannot send.
-- Setup only works while there are no accounts. The server binds to loopback by default so nobody else on the network can claim it first.
+- Setup only works while there are no accounts. The server binds to loopback by default, and a visitor who is not on this computer needs the setup code from the log (`isLocalRequest`, `assertMaySetUp`). A unique index allows one owner.
+- `app.ts` routes and serves projects; `authRoutes.ts`, `accountRoutes.ts` and `adminRoutes.ts` hold the rest, with their shared guards in `context.ts`. Changes that could lock someone out go through `confirmIdentity`.
 - Project ids are assigned by the server, and a stored project is validated with the same zod schema the editor uses.
+
+### Members and plans
+
+- Roles are `owner`, `admin` and `member`. `requireManageable` decides who may act on whom: nobody manages the owner or themselves, and only the owner manages admins, plans and the sign-up mode. Admin answers never include project content.
+- Sign-up is by invitation unless the owner opens it. Invitations and password resets are rows in `access_links`: hashed, single use, with an end date.
+- Limits come from `currentPlan` (`server/plans.ts`): a subscription that has not ended, otherwise the default plan. The owner has only the ceilings. Check a limit in the same synchronous block as the write, with no `await` between them.
+- A limit stops additions and never deletes. Anything that stores user text calls `assertStorage` and counts in `usageOf`.
+- There is no payment provider. Members request a plan and an admin approves it with an end date. A provider would call `assignPlan` from a verified webhook.
+- Record security-relevant changes with `record` (`server/audit.ts`), add the action to both `AuditAction` lists and give it an `event.*` message. Never put project names or secrets in `detail`.
 
 ### Studio, settings and commands
 
@@ -114,13 +125,20 @@ Add an entry to `PROMPT_TARGETS` and `TARGET_PROFILES` in `src/prompt/targets.ts
 
 ## Security rules
 
-- No secrets in the repository. The app needs none; its optional settings (`PORT`, `HOST`, `INTENTORA_DATA_DIR`) are listed in the README. `data/` holds accounts and projects and is never committed.
+- No secrets in the repository. The app needs none; its optional settings (`PORT`, `HOST`, `INTENTORA_DATA_DIR`, `INTENTORA_TRUST_PROXY`, `INTENTORA_SECRET_KEY`) are listed in the README. `data/` holds accounts and projects and is never committed.
 - Passwords are hashed with scrypt and only the hash of a session token is stored. Error responses stay generic; details go to the server log.
 - Imported files are size-limited and validated with the zod schema before reaching the store; stored data is re-validated on load.
 - Uploaded images must be PNG, JPEG, WebP or GIF data URLs under 2 MB. SVG is rejected because it can carry scripts.
 - User text is rendered through React or the canvas, never as HTML. Do not introduce `dangerouslySetInnerHTML`.
 - `server/app.ts` sends a strict Content Security Policy; `connect-src` allows HTTPS and loopback so user-chosen AI endpoints work, and Google Fonts is the only other host allowed for styles and fonts.
 - AI base URLs must be HTTPS or loopback; URLs with credentials, query strings or fragments are rejected.
+
+## Releasing
+
+1. Bump `package.json`, add the `CHANGELOG.md` entry and update the What's new highlights.
+2. After the merge, push a `v<version>` tag. `.github/workflows/release.yml` checks it, builds the archive, attests it and drafts a release to review and publish.
+
+Workflow actions are pinned to a commit; Dependabot proposes updates.
 
 ## Before opening a pull request
 

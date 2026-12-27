@@ -125,6 +125,19 @@ describe('sessions and requests', () => {
     expect(await attempts(false)).toBe(429);
   });
 
+  it('does not forgive failed guesses after a successful sign-in from the same address', async () => {
+    const app = await startTestServer();
+    await app.join('owner');
+    const logIn = (password: string) => app.call('/api/auth/login', { method: 'POST', body: { username: 'owner', password } });
+    app.db.prepare("INSERT INTO users (id, username, password_hash, created_at) VALUES ('x', 'broken', 'x', '')").run();
+    const guess = () => app.call('/api/auth/login', { method: 'POST', body: { username: 'broken', password: 'x' } });
+    for (let index = 0; index < 9; index += 1) await guess();
+    expect((await logIn(PASSWORD)).status).toBe(200);
+    expect((await guess()).status).toBe(401);
+    expect((await guess()).status).toBe(429);
+    app.close();
+  });
+
   it('answers odd request paths without failing', async () => {
     const app = await startTestServer();
     expect((await app.call('//')).status).toBe(404);

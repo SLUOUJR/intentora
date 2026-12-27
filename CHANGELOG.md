@@ -2,6 +2,23 @@
 
 All notable changes to Intentora are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.0.4] - 2026-12-27
+
+### Security
+
+- Two-step sign-in with any authenticator app, with recovery codes. Each code works once.
+- Account page: see every signed-in device and recent sign-ins, sign devices out, and export your data.
+- An installation has one owner. Creating the owner account from another device needs a setup code from the server's log.
+- Easily guessed passwords are refused, and sign-in attempts are limited per account as well as per address. A successful sign-in no longer clears earlier failed attempts from the same address.
+- Release archives are built and attested on GitHub, and an installed release reports files that differ from its list. See [SECURITY.md](SECURITY.md).
+- Only the account that runs the server can read the data folder (on Windows, the folder's own permissions apply). Previews and password checks have memory limits.
+- Code scanning, dependency checks and workflow actions pinned to exact commits.
+
+### Changed
+
+- The database upgrades itself on the first start. Version 0.0.3 cannot open it afterwards, so copy the `data` folder first if you may go back.
+- `npm run reset-password` also turns off two-step sign-in.
+
 ## [0.0.3] - 2026-12-22
 
 ### Added

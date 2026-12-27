@@ -920,14 +920,10 @@ export const en = {
   'ai.keyWhere': 'Use an API key from the provider’s console. Chat subscriptions such as Claude Pro or ChatGPT Plus do not include API access. Create a key at',
   'build.needsAi': 'Building needs an AI connection',
   'build.needsAiBody': 'Connect any provider with your own API key. Intentora sends the design straight from your browser to that provider and shows the finished site here.',
-  'whatsNew.accounts': 'Sign in with your own account. Projects are stored in a database on your computer and open on every device you sign in on.',
-  'whatsNew.assistant': 'Meet Ora, the built-in assistant. Ask for a site, a section or a new look in English or Arabic, with no key needed.',
-  'whatsNew.site': 'Run the design as a real site at desktop, tablet and phone sizes, then export it as one HTML file.',
-  'whatsNew.studio': 'Studio: ready sections, a motion timeline, palettes from an image, and versions that give you a prompt with only what changed.',
-  'whatsNew.settings': 'Make it yours: interface themes, glass and light, snap to grid, prompt defaults and shortcuts, saved with your account.',
-  'whatsNew.design': 'A glass, holographic look made for Intentora, on every screen, in English and Arabic.',
-  'whatsNew.devices': 'Desktop shows in a browser frame and mobile in a phone frame, at true size. Mobile follows your desktop design until you edit it yourself.',
-  'whatsNew.drawing': 'Draw complete pages: circles, gradients, shadows, typing on the canvas and alignment guides. Elements stay inside the site.',
+  'whatsNew.twoFactor': 'Two-step sign-in: ask for a code from your phone as well as your password. Turn it on in Account.',
+  'whatsNew.sessions': 'See every device signed in to your account and your recent sign-ins, and sign out any you do not recognize.',
+  'whatsNew.ownership': 'Stronger ownership: each installation has one owner, and nobody can claim it from another device without the setup code.',
+  'whatsNew.release': 'Release files are signed on GitHub, so you can tell an altered copy from the original.',
 } as const;
 
 export type MessageKey = keyof typeof en;

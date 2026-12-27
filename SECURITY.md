@@ -30,5 +30,7 @@ An altered or repackaged archive fails this check. After you unpack it, the serv
 ## Limits to know about
 
 - The server speaks plain HTTP. Put an HTTPS proxy in front of it for anything beyond this computer or a private encrypted network.
+- Create the owner account before you put a proxy in front of the server. A proxy that hides that it is forwarding makes visitors look local, and they would not be asked for the setup code.
+- Behind your own proxy, set `INTENTORA_TRUST_PROXY=1` so limits count each visitor and not the proxy. Set it only if the proxy adds `X-Forwarded-For` itself.
 - Rate limits are kept in memory for one server process and start again when it restarts.
 - Someone who controls the computer that runs Intentora controls its data.
