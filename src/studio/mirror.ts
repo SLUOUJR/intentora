@@ -18,5 +18,11 @@ export function mirrorProject(draft: Project, siteLanguage: string): void {
         if (frame) element.frames[viewport] = mirrorFrame(frame, viewport);
       }
     }
+    for (const viewport of VIEWPORTS) {
+      for (const ink of page.sketch[viewport]) {
+        if (ink.kind === 'note') ink.x = VIEWPORT_WIDTH[viewport] - ink.x;
+        else ink.points = ink.points.map((value, index) => (index % 2 === 0 ? VIEWPORT_WIDTH[viewport] - value : value));
+      }
+    }
   }
 }

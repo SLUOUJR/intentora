@@ -3,11 +3,17 @@ import { alignFrames, distributeFrames, type Alignment, type Axis } from '../mod
 import { limitMove, settleProject } from '../model/bounds';
 import { createElement, createId, createPage, createProject, deriveFrame, slugify } from '../model/factory';
 import { boundsOf } from '../model/guides';
-import { VIEWPORT_WIDTH, type CanvasElement, type Frame, type Page, type Project, type ShapeKind, type Viewport } from '../model/schema';
+import { MAX_INK_PER_SKETCH, VIEWPORT_WIDTH, type CanvasElement, type Frame, type Ink, type Page, type Project, type ShapeKind, type Viewport } from '../model/schema';
 
 // A circle is a rectangle with fully rounded corners, so it keeps every rectangle feature.
 export type DrawTool = ShapeKind | 'circle';
-export type Tool = 'select' | DrawTool;
+// These work on the drawing over the page, never on its elements.
+export type InkTool = 'pen' | 'note' | 'eraser';
+export type Tool = 'select' | DrawTool | InkTool;
+
+export function isInkTool(tool: Tool): tool is InkTool {
+  return tool === 'pen' || tool === 'note' || tool === 'eraser';
+}
 
 const HISTORY_LIMIT = 100;
 const COALESCE_WINDOW_MS = 1200;
@@ -53,6 +59,10 @@ interface EditorState {
   setFrame: (id: string, frame: Frame, coalesceKey?: string) => void;
   // The page never gets shorter than what is on it.
   setPageHeight: (height: number) => void;
+  // Replaces the item with the same id, or adds it.
+  putInk: (ink: Ink) => void;
+  eraseInk: (ids: readonly string[]) => void;
+  clearSketch: () => void;
   setVisibility: (id: string, viewport: Viewport, visible: boolean) => void;
   deleteSelected: () => void;
   duplicateSelected: () => void;
@@ -223,7 +233,8 @@ export const useEditor = create<EditorState>((set, get) => {
     },
 
     setViewport: (viewport) => set({ viewport }),
-    setTool: (tool) => set({ tool }),
+    // A selection would leave its handles in the way of the pen.
+    setTool: (tool) => set(isInkTool(tool) ? { tool, selectedIds: [] } : { tool }),
     setActivePage: (pageId) => set({ activePageId: pageId, selectedIds: [] }),
 
     select: (ids, additive = false) => {
@@ -286,6 +297,32 @@ export const useEditor = create<EditorState>((set, get) => {
         if (viewport === 'mobile') page.mobileLayout = 'custom';
         page.canvasHeight[viewport] = height;
       }, 'pageHeight');
+    },
+
+    putInk: (ink) => {
+      const { viewport } = get();
+      get().mutate((draft) => {
+        const sketch = activePage(draft).sketch[viewport];
+        const index = sketch.findIndex((candidate) => candidate.id === ink.id);
+        if (index >= 0) sketch[index] = ink;
+        else if (sketch.length < MAX_INK_PER_SKETCH) sketch.push(ink);
+      });
+    },
+
+    eraseInk: (ids) => {
+      if (ids.length === 0) return;
+      const { viewport } = get();
+      get().mutate((draft) => {
+        const { sketch } = activePage(draft);
+        sketch[viewport] = sketch[viewport].filter((ink) => !ids.includes(ink.id));
+      });
+    },
+
+    clearSketch: () => {
+      const { viewport } = get();
+      get().mutate((draft) => {
+        activePage(draft).sketch[viewport] = [];
+      });
     },
 
     setVisibility: (id, viewport, visible) =>

@@ -115,6 +115,7 @@ describe('understand', () => {
     expect(actionsFor('وش تقدر تسوي؟').result.kind).toBe('help');
     expect(actionsFor('يعطيك العافية').result.kind).toBe('thanks');
     expect(actionsFor('وش اسمك').result.kind).toBe('identity');
+    for (const request of ['Read my drawing', 'اقرأ رسمي', 'اشرح لي الرسمة', 'وش رسمت']) expect(actionsFor(request).result.kind).toBe('readDrawing');
     expect(actionsFor('what is the capital of France').result.kind).toBe('unknown');
   });
 });

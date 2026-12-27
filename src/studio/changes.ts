@@ -1,6 +1,6 @@
 import { VIEWPORTS, type CanvasElement, type Frame, type Page, type Project, type Viewport } from '../model/schema';
 import { colorReference, describeBehavior, elementLabel } from '../prompt/describe';
-import { elementDetail, houseRulesSection, pageSection } from '../prompt/generate';
+import { elementDetail, houseRulesSection, pageSection, sketchLines } from '../prompt/generate';
 import { describePlacement } from '../prompt/layout';
 import { TARGET_PROFILES, type PromptTarget } from '../prompt/targets';
 
@@ -45,6 +45,14 @@ function siteChanges(before: Project, after: Project): string[] {
     ...change('Heading font', `“${before.tokens.fonts.heading}”`, `“${after.tokens.fonts.heading}”`),
     ...change('Body font', `“${before.tokens.fonts.body}”`, `“${after.tokens.fonts.body}”`),
     ...change('Token `--radius`', `${before.tokens.radius}px`, `${after.tokens.radius}px`),
+  ];
+}
+
+function sketchChanges(before: Page, after: Page, previous: Project, next: Project): string[] {
+  const [old, current] = [sketchLines(before, previous), sketchLines(after, next)];
+  return [
+    ...old.filter((line) => !current.includes(line)).map((line) => `No longer in the hand-drawn explanation: ${line}`),
+    ...current.filter((line) => !old.includes(line)).map((line) => `New in the hand-drawn explanation: ${line}`),
   ];
 }
 
@@ -150,6 +158,9 @@ export function compareProjects(before: Project, after: Project): ProjectChanges
       ...change('Page name', `“${inline(match.name)}”`, `“${inline(page.name)}”`),
       ...change('Route', `\`${match.path}\``, `\`${page.path}\``),
       ...change('Purpose', `“${inline(match.purpose)}”`, `“${inline(page.purpose)}”`),
+      ...change('Search title', `“${inline(match.seo.title)}”`, `“${inline(page.seo.title)}”`),
+      ...change('Search description', `“${inline(match.seo.description)}”`, `“${inline(page.seo.description)}”`),
+      ...sketchChanges(match, page, before, after),
       ...desktop.lines,
       ...mobile.lines,
     ];

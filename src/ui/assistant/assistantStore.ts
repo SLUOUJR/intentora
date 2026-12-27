@@ -9,10 +9,14 @@ import type { Suggestion } from '../../ai/assistant/suggestions';
 import { AiError } from '../../ai/client';
 import { isConfigured, useAiSettings } from '../../ai/settings';
 import { translate, useLocaleStore, type Locale, type MessageKey } from '../../i18n';
-import type { Project } from '../../model/schema';
+import { VIEWPORTS, type Project } from '../../model/schema';
 import { downloadText, fileSlug } from '../../persistence/projectFile';
+import { encodeSketches } from '../../sketch/picture';
+import { hasSketch, readSketch } from '../../sketch/read';
+import { describeFact } from '../../sketch/describe';
+import { actionsFromSketch } from '../../sketch/toActions';
 import { compileSite } from '../../site/compile';
-import { useEditor } from '../../store/projectStore';
+import { findPage, useEditor } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
 
 export interface Choice {
@@ -45,6 +49,7 @@ interface AssistantState {
   clear: () => void;
   send: (text: string) => Promise<void>;
   pick: (suggestion: Suggestion) => void;
+  explainDrawing: () => void;
   undo: (messageId: number) => void;
   stop: () => void;
 }
@@ -119,9 +124,31 @@ export const useAssistant = create<AssistantState>((set, get) => {
 
   const build = (type: BusinessType, locale: Locale) => {
     const actions = buildActions(type, locale);
-    const hasWork = useEditor.getState().project.pages.some((page) => page.elements.length > 0);
+    const hasWork = useEditor.getState().project.pages.some((page) => page.elements.length > 0 || hasSketch(page));
     if (hasWork) confirmBuild(actions, locale);
     else perform(actions, locale);
+  };
+
+  const readDrawing = (locale: Locale) => {
+    const { project, activePageId } = useEditor.getState();
+    const page = findPage(project, activePageId);
+    const facts = VIEWPORTS.flatMap((viewport) => readSketch(page, viewport, project.siteDirection));
+    if (facts.length === 0) {
+      say(locale, 'assistant.drawingNone');
+      return;
+    }
+    const lines = facts.map((fact) => `• ${describeFact(fact, (key, params) => translate(locale, key, params))}`);
+    const actions = actionsFromSketch(facts, project, page);
+    const apply = () => {
+      perform(actions, locale);
+      // Added pages open one by one; the designer stays where the drawing is.
+      useEditor.getState().setActivePage(page.id);
+    };
+    push(
+      'assistant',
+      [translate(locale, 'assistant.drawingRead', { page: page.name }), ...lines, ...(facts.some((fact) => fact.kind === 'freehand') ? ['', translate(locale, 'assistant.drawingHandwriting')] : [])].join('\n'),
+      actions.length > 0 ? { choices: [{ label: translate(locale, 'assistant.drawingApply'), run: apply }] } : {},
+    );
   };
 
   const runSkills = (text: string, locale: Locale) => {
@@ -135,6 +162,8 @@ export const useAssistant = create<AssistantState>((set, get) => {
         { confirmBuild(result.actions, locale); return; }
       case 'askBusiness':
         { askBusiness(locale); return; }
+      case 'readDrawing':
+        { readDrawing(locale); return; }
       case 'unknown':
         { say(locale, 'assistant.unknown', { choices: [{ label: translate(locale, 'assistant.connect'), run: () => set({ showBrain: true }) }] }); return; }
       default:
@@ -148,12 +177,13 @@ export const useAssistant = create<AssistantState>((set, get) => {
     const { project, activePageId, selectedIds } = useEditor.getState();
     const turns = get().messages.map(({ role, text: said }) => ({ role, text: said }));
     try {
-      const { reply, actions, dropped } = await askModel(useAiSettings.getState().settings, project, { activePageId, selectedIds }, turns, current.signal);
+      const drawings = await encodeSketches(project, [activePageId]);
+      const { reply, actions, dropped, missedDrawing } = await askModel(useAiSettings.getState().settings, project, { activePageId, selectedIds }, turns, drawings, current.signal);
       // The answer belongs to the project it was asked about.
       if (current.signal.aborted || useEditor.getState().project.id !== project.id) return;
-      const replaces = actions.some((action) => action.type === 'buildSite') && project.pages.some((page) => page.elements.length > 0);
-      const note = dropped > 0 ? translate(locale, 'assistant.dropped', { n: dropped }) : '';
-      const answer = [reply, note].filter(Boolean).join('\n');
+      const replaces = actions.some((action) => action.type === 'buildSite') && project.pages.some((page) => page.elements.length > 0 || hasSketch(page));
+      const notes = [dropped > 0 ? translate(locale, 'assistant.dropped', { n: dropped }) : '', missedDrawing ? translate(locale, 'assistant.drawingUnseen') : ''];
+      const answer = [reply, ...notes].filter(Boolean).join('\n');
       if (replaces) {
         set({ mood: 'idle' });
         confirmBuild(actions, locale);
@@ -196,7 +226,16 @@ export const useAssistant = create<AssistantState>((set, get) => {
       else runSkills(text, locale);
     },
 
+    explainDrawing: () => {
+      get().setOpen(true);
+      void get().send(translate(useLocaleStore.getState().locale, 'assistant.try.drawing'));
+    },
+
     pick: ({ id, actions }) => {
+      if (id === 'drawing') {
+        get().explainDrawing();
+        return;
+      }
       const { locale } = useLocaleStore.getState();
       push('user', translate(locale, `assistant.try.${id}`));
       if (actions) perform(actions, locale);
