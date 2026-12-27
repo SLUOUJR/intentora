@@ -148,14 +148,14 @@ export function MembersTab({ plans, owner, currentUserId }: { plans: Plan[]; own
         </div>
       )}
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[620px] text-sm">
+        <table className="w-full text-sm">
           <thead className="text-xs text-ink-400">
             <tr className="[&>th]:pb-2 [&>th]:text-start [&>th]:font-medium">
               <th>{t('auth.username')}</th>
               <th>{t('admin.plan')}</th>
-              <th>{t('plan.projects')}</th>
-              <th>{t('plan.storage')}</th>
-              <th>{t('admin.lastSeen')}</th>
+              <th className="max-sm:hidden">{t('plan.projects')}</th>
+              <th className="max-sm:hidden">{t('plan.storage')}</th>
+              <th className="max-sm:hidden">{t('admin.lastSeen')}</th>
               <th>
                 <span className="sr-only">{t('admin.manage')}</span>
               </th>
@@ -176,11 +176,11 @@ export function MembersTab({ plans, owner, currentUserId }: { plans: Plan[]; own
                   <bdi>{member.plan?.name ?? '—'}</bdi>
                   {member.expiresAt && <span className="block text-xs text-ink-400">{t('plan.until', { date: formatDate(locale, member.expiresAt) })}</span>}
                 </td>
-                <td className="tabular-nums">{member.usage.projects}</td>
-                <td>
+                <td className="tabular-nums max-sm:hidden">{member.usage.projects}</td>
+                <td className="max-sm:hidden">
                   <bdi>{formatBytes(locale, member.usage.storageBytes)}</bdi>
                 </td>
-                <td className="text-ink-300">{member.lastSeenAt ? formatRelativeTime(locale, new Date(member.lastSeenAt)) : '—'}</td>
+                <td className="text-ink-300 max-sm:hidden">{member.lastSeenAt ? formatRelativeTime(locale, new Date(member.lastSeenAt)) : '—'}</td>
                 <td className="text-end">
                   {manageable(member) && (
                     <Button variant="outline" onClick={() => setOpenId(member.id)} testId={`manage-${member.username}`}>

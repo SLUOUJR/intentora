@@ -33,3 +33,7 @@ playwright-report/
 
 # Built-in database (projects and accounts)
 data/
+
+# Release archives
+release/
+release.json

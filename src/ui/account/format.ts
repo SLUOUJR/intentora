@@ -8,6 +8,9 @@ export function formatBytes(locale: Locale, bytes: number): string {
   return `${formatNumber(locale, value < 10 ? Math.round(value * 10) / 10 : Math.round(value))} ${UNITS[power] ?? ''}`;
 }
 
+// Keeps "50 MB" in reading order inside an Arabic sentence.
+export const isolate = (text: string) => `\u2066${text}\u2069`;
+
 export function formatDate(locale: Locale, iso: string): string {
   return new Intl.DateTimeFormat(`${locale}-u-nu-latn-ca-gregory`, { dateStyle: 'medium' }).format(new Date(iso));
 }

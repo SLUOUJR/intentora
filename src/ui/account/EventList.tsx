@@ -15,8 +15,8 @@ export function EventList({ events, showPeople = false }: { events: AuditEvent[]
               <bdi className="font-mono text-xs text-ink-400">{event.detail}</bdi>
             )}
             {showPeople && people.length > 0 && <bdi className="text-ink-300">{people.join(' · ')}</bdi>}
-            <span className="ms-auto text-xs text-ink-500">
-              {event.address && <bdi className="me-3 font-mono">{event.address}</bdi>}
+            <span className="ms-auto flex items-baseline gap-3 text-xs text-ink-500">
+              {event.address && <bdi className="font-mono">{event.address}</bdi>}
               <time dateTime={event.at}>{formatRelativeTime(locale, new Date(event.at))}</time>
             </span>
           </li>

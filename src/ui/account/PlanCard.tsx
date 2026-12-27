@@ -4,7 +4,7 @@ import { formatNumber, useLocaleStore, useT } from '../../i18n';
 import { Button, TextInput } from '../controls';
 import { Card } from '../shell/PageShell';
 import type { Remote } from '../useRemote';
-import { formatBytes, formatDate } from './format';
+import { formatBytes, formatDate, isolate } from './format';
 
 function Meter({ label, used, limit, format }: { label: string; used: number; limit: number; format: (value: number) => string }) {
   const share = Math.min(1, used / limit);
@@ -44,7 +44,7 @@ function LimitList({ limits }: { limits: Limits }) {
       <li>{t('plan.limit.projects', { n: limits.projects })}</li>
       <li>{t('plan.limit.versions', { n: limits.versions })}</li>
       <li>{t('plan.limit.blocks', { n: limits.blocks })}</li>
-      <li>{t('plan.limit.storage', { size: formatBytes(locale, limits.storageBytes) })}</li>
+      <li>{t('plan.limit.storage', { size: isolate(formatBytes(locale, limits.storageBytes)) })}</li>
     </ul>
   );
 }
@@ -78,8 +78,8 @@ export function PlanCard({ account, remote }: { account: Account; remote: Remote
               const current = candidate.id === plan.id;
               return (
                 <li key={candidate.id} className={`flex flex-col rounded-2xl border p-4 ${current ? 'lit border-transparent' : 'border-ink-700'}`} data-testid={`plan-${candidate.id}`}>
-                  <span className="font-semibold" dir="auto">
-                    {candidate.name}
+                  <span className="font-semibold">
+                    <bdi>{candidate.name}</bdi>
                   </span>
                   <LimitList limits={candidate.limits} />
                   <div className="mt-4 flex flex-1 items-end">
