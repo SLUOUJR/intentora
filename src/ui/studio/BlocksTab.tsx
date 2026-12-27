@@ -6,6 +6,7 @@ import { findPage, useEditor } from '../../store/projectStore';
 import { blockFromElements, BUILT_IN_BLOCKS, createBuiltInBlock, insertBlock } from '../../studio/blocks';
 import type { Block, SavedBlock } from '../../studio/blockSchema';
 import { mirrorFrame } from '../../studio/mirror';
+import { limitKey } from '../auth/errors';
 import { Button, TextInput } from '../controls';
 import { icons } from '../icons';
 import { PagePreview } from './PagePreview';
@@ -87,7 +88,7 @@ export function BlocksTab({ onDone }: { onDone: () => void }) {
       setError(null);
     } catch (failure) {
       if (!(failure instanceof ApiError)) throw failure;
-      setError(failure.code === 'tooManyBlocks' ? 'blocks.tooMany' : failure.code === 'tooLarge' ? 'blocks.tooLarge' : 'projects.actionFailed');
+      setError(limitKey(failure) ?? (failure.code === 'tooLarge' ? 'blocks.tooLarge' : 'projects.actionFailed'));
     }
   };
 

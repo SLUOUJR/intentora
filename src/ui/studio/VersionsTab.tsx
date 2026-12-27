@@ -8,6 +8,7 @@ import { PROMPT_TARGETS, TARGET_PROFILES } from '../../prompt/targets';
 import { useSettings } from '../../settings/store';
 import { useEditor } from '../../store/projectStore';
 import { compareProjects, countChanges, generateChangePrompt } from '../../studio/changes';
+import { limitKey } from '../auth/errors';
 import { copyText } from '../clipboard';
 import { Button, Segmented, TextInput } from '../controls';
 import { icons } from '../icons';
@@ -71,7 +72,7 @@ export function VersionsTab({ onDone }: { onDone: () => void }) {
       setError(null);
     } catch (failure) {
       if (!(failure instanceof ApiError)) throw failure;
-      setError('projects.actionFailed');
+      setError(limitKey(failure) ?? 'projects.actionFailed');
     }
   };
 

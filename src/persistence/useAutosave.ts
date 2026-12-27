@@ -7,7 +7,8 @@ import { useEditor } from '../store/projectStore';
 const SAVE_DELAY_MS = 600;
 const RETRY_MS = 4000;
 
-export type SaveStatus = 'saved' | 'saving' | 'error';
+// `full` means the plan's storage is used up, which waiting does not fix.
+export type SaveStatus = 'saved' | 'saving' | 'error' | 'full';
 
 // Saves the open project to the server shortly after each change, retries while
 // the server is unreachable, and saves once more when the editor closes.
@@ -33,6 +34,10 @@ export function useAutosave(enabled: boolean): SaveStatus {
         pending.dirty = true;
         if (error instanceof ApiError && error.code === 'unauthorized') {
           useAuth.getState().expire();
+          return;
+        }
+        if (error instanceof ApiError && error.code === 'storageFull') {
+          setStatus('full');
           return;
         }
         console.error('Autosave failed', error);

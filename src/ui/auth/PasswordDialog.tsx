@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from 'react';
 import { changePassword } from '../../api/auth';
+import { ApiError } from '../../api/http';
 import { useT, type MessageKey } from '../../i18n';
 import { Button } from '../controls';
 import { icons } from '../icons';
@@ -13,6 +14,8 @@ export function PasswordDialog({ onClose }: { onClose: () => void }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [askCode, setAskCode] = useState(false);
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; key: MessageKey } | null>(null);
 
@@ -25,12 +28,14 @@ export function PasswordDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setMessage(null);
     try {
-      await changePassword(current, next);
+      await changePassword(current, next, askCode ? code : undefined);
       setCurrent('');
       setNext('');
       setConfirm('');
+      setCode('');
       setMessage({ tone: 'ok', key: 'account.passwordChanged' });
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'codeRequired') setAskCode(true);
       setMessage({ tone: 'error', key: errorKey(error) });
     } finally {
       setBusy(false);
@@ -54,6 +59,12 @@ export function PasswordDialog({ onClose }: { onClose: () => void }) {
               <input className={inputClass} type="password" value={value} onChange={(event) => setValue(event.target.value)} autoComplete={autoComplete} maxLength={256} dir="ltr" required />
             </label>
           ))}
+          {askCode && (
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-ink-300">{t('auth.code')}</span>
+              <input className={`${inputClass} font-mono`} value={code} onChange={(event) => setCode(event.target.value)} autoComplete="one-time-code" maxLength={40} dir="ltr" required />
+            </label>
+          )}
           <p className="-mt-2 text-xs text-ink-500">{t('auth.passwordHint')}</p>
           {message && (
             <p role="status" className={`text-sm ${message.tone === 'ok' ? 'text-emerald-400' : 'text-red-400'}`}>
