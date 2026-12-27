@@ -1,15 +1,20 @@
-import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { handleAccount } from './accountRoutes.js';
+import { handleAdmin } from './adminRoutes.js';
+import { handleAuth } from './authRoutes.js';
+import { assertSameSite, limitTo, requireUser, requireUserForApi, type Context, type Services } from './context.js';
 import type { Database } from './db.js';
-import { clientAddress, HttpError, isSecureRequest, parseCookies, readJson, sendJson } from './http.js';
+import { HttpError, isSecureRequest, parseCookies, readJson, sendJson } from './http.js';
 import { createBlock, deleteBlock, listBlocks, MAX_BLOCK_BYTES, MAX_SETTINGS_BYTES, readSettings, writeSettings } from './library.js';
-import { decoyHash, hashPassword, verifyPassword } from './passwords.js';
 import { MAX_PREVIEW_BYTES, PREVIEW_POLICY, PreviewStore } from './previews.js';
 import { createProject, deleteProject, getProject, listProjects, parseProject, saveProject } from './projects.js';
 import { RateLimiter } from './rateLimit.js';
-import { clearedSessionCookie, createSession, deleteSession, deleteUserSessions, findSessionUser, SESSION_COOKIE, sessionCookie, type SessionUser } from './sessions.js';
+import type { ReleaseStatus } from './release.js';
+import { findSessionUser, SESSION_COOKIE } from './sessions.js';
 import { serveStatic } from './static.js';
+import { TwoFactor } from './twoFactor.js';
+import type { Vault } from './vault.js';
 import { createVersion, deleteVersion, getVersion, listVersions } from './versions.js';
 
 export const APP_POLICY = [
@@ -32,19 +37,10 @@ const BASE_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
 
-const usernameSchema = z
-  .string()
-  .trim()
-  .min(3)
-  .max(32)
-  .regex(/^[A-Za-z0-9._-]+$/);
-export const passwordSchema = z.string().min(10).max(256);
-const credentialsSchema = z.object({ username: usernameSchema, password: passwordSchema });
-const loginSchema = z.object({ username: z.string().max(64), password: z.string().max(256) });
-const passwordChangeSchema = z.object({ currentPassword: z.string().max(256), newPassword: passwordSchema });
 const projectIdSchema = z.uuid();
 const VERSIONS_PATH = /^\/api\/projects\/([0-9a-f-]{36})\/versions(?:\/([0-9a-f-]{36}))?$/i;
 const BLOCK_PATH = /^\/api\/blocks\/([0-9a-f-]{36})$/i;
@@ -52,124 +48,45 @@ const BLOCK_PATH = /^\/api\/blocks\/([0-9a-f-]{36})$/i;
 export interface AppOptions {
   db: Database;
   staticDir: string | null;
+  vault: Vault;
+  // Asked of whoever creates the first account from another device. Null refuses them.
+  setupCode?: string | null;
+  // Read visitor addresses from X-Forwarded-For. Only safe behind a proxy that sets it.
+  trustProxy?: boolean;
+  release?: () => Promise<ReleaseStatus>;
   log?: (message: string, error?: unknown) => void;
 }
 
-interface Context {
-  request: IncomingMessage;
-  response: ServerResponse;
-  method: string;
-  path: string;
-  token: string | undefined;
-}
+const MINUTE = 60_000;
 
-export function createApp({ db, staticDir, log = (message, error) => console.error(message, error ?? '') }: AppOptions) {
-  const loginLimiter = new RateLimiter(10, 15 * 60_000);
-  const writeLimiter = new RateLimiter(600, 60_000);
+export function createApp({
+  db,
+  staticDir,
+  vault,
+  setupCode = null,
+  trustProxy = false,
+  release = () => Promise.resolve({ status: 'source' }),
+  log = (message, error) => console.error(message, error ?? ''),
+}: AppOptions) {
   const previews = new PreviewStore();
-
-  const userCount = () => (db.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number }).count;
-
-  const requireUser = (context: Context): SessionUser => {
-    const user = findSessionUser(db, context.token);
-    if (!user) throw new HttpError(401, 'unauthorized');
-    return user;
-  };
-
-  // Every state-changing call must come from our own page: a cross-site form or
-  // fetch cannot set this header or a JSON content type without a CORS preflight
-  // we never grant, and SameSite=Strict keeps the cookie off cross-site requests.
-  const assertSameSite = (request: IncomingMessage) => {
-    if (request.headers['x-intentora'] !== '1' || request.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'forbidden');
-  };
-
-  const startSession = (context: Context, userId: string) => {
-    const token = createSession(db, userId);
-    return sessionCookie(token, isSecureRequest(context.request));
-  };
-
-  async function handleAuth(context: Context): Promise<void> {
-    const { method, path, request, response } = context;
-    if (method === 'GET' && path === '/api/auth/state') {
-      sendJson(response, 200, { setupRequired: userCount() === 0, user: findSessionUser(db, context.token) });
-      return;
-    }
-    if (method !== 'POST') throw new HttpError(405, 'methodNotAllowed');
-    assertSameSite(request);
-
-    if (path === '/api/auth/setup') {
-      const wait = loginLimiter.hit(`setup:${clientAddress(request)}`);
-      if (wait) throw new HttpError(429, 'rateLimited', { 'retry-after': String(wait) });
-      const parsed = credentialsSchema.safeParse(await readJson(request, 10_000));
-      if (!parsed.success) throw new HttpError(422, 'invalidCredentials');
-      const hash = await hashPassword(parsed.data.password);
-      const user = { id: randomUUID(), username: parsed.data.username };
-      // The first account owns this installation; setup closes once it exists.
-      db.exec('BEGIN IMMEDIATE');
-      try {
-        if (userCount() > 0) throw new HttpError(409, 'alreadySetUp');
-        db.prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)').run(user.id, user.username, hash, new Date().toISOString());
-        db.exec('COMMIT');
-      } catch (error) {
-        db.exec('ROLLBACK');
-        throw error;
-      }
-      sendJson(response, 201, { user }, { 'set-cookie': startSession(context, user.id) });
-      return;
-    }
-
-    if (path === '/api/auth/login') {
-      const address = clientAddress(request);
-      const wait = loginLimiter.hit(`login:${address}`);
-      if (wait) throw new HttpError(429, 'rateLimited', { 'retry-after': String(wait) });
-      const parsed = loginSchema.safeParse(await readJson(request, 10_000));
-      if (!parsed.success) throw new HttpError(401, 'invalidLogin');
-      const row = db.prepare('SELECT id, username, password_hash FROM users WHERE username = ?').get(parsed.data.username.trim()) as
-        | { id: string; username: string; password_hash: string }
-        | undefined;
-      const valid = await verifyPassword(parsed.data.password, row?.password_hash ?? (await decoyHash()));
-      if (!row || !valid) throw new HttpError(401, 'invalidLogin');
-      loginLimiter.reset(`login:${address}`);
-      sendJson(response, 200, { user: { id: row.id, username: row.username } }, { 'set-cookie': startSession(context, row.id) });
-      return;
-    }
-
-    if (path === '/api/auth/logout') {
-      if (context.token) deleteSession(db, context.token);
-      sendJson(response, 200, { ok: true }, { 'set-cookie': clearedSessionCookie(isSecureRequest(request)) });
-      return;
-    }
-
-    if (path === '/api/auth/password') {
-      const user = requireUser(context);
-      const wait = loginLimiter.hit(`password:${user.id}`);
-      if (wait) throw new HttpError(429, 'rateLimited', { 'retry-after': String(wait) });
-      const parsed = passwordChangeSchema.safeParse(await readJson(request, 10_000));
-      if (!parsed.success) throw new HttpError(422, 'invalidCredentials');
-      const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id) as { password_hash: string };
-      if (!(await verifyPassword(parsed.data.currentPassword, row.password_hash))) throw new HttpError(401, 'invalidLogin');
-      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(parsed.data.newPassword), user.id);
-      // Other devices must sign in again with the new password.
-      if (context.token) deleteUserSessions(db, user.id, context.token);
-      sendJson(response, 200, { ok: true });
-      return;
-    }
-    throw new HttpError(404, 'notFound');
-  }
-
-  const requireUserForApi = (context: Context): SessionUser => {
-    const user = requireUser(context);
-    if (context.method !== 'GET') {
-      assertSameSite(context.request);
-      const wait = writeLimiter.hit(user.id);
-      if (wait) throw new HttpError(429, 'rateLimited', { 'retry-after': String(wait) });
-    }
-    return user;
+  const services: Services = {
+    db,
+    previews,
+    setupCode,
+    trustProxy,
+    release,
+    twoFactor: new TwoFactor(db, vault),
+    limits: {
+      login: new RateLimiter(10, 15 * MINUTE),
+      account: new RateLimiter(50, 15 * MINUTE),
+      join: new RateLimiter(10, 60 * MINUTE),
+      write: new RateLimiter(600, MINUTE),
+    },
   };
 
   async function handleVersions(context: Context, projectId: string, versionId: string | undefined): Promise<void> {
     const { method, request, response } = context;
-    const user = requireUserForApi(context);
+    const user = requireUserForApi(services, context);
     if (!versionId && method === 'GET') sendJson(response, 200, { versions: listVersions(db, user.id, projectId) });
     else if (!versionId && method === 'POST') sendJson(response, 201, { version: createVersion(db, user.id, projectId, await readJson(request)) });
     else if (versionId && method === 'GET') sendJson(response, 200, { project: getVersion(db, user.id, projectId, versionId) });
@@ -181,7 +98,7 @@ export function createApp({ db, staticDir, log = (message, error) => console.err
 
   async function handleSettings(context: Context): Promise<void> {
     const { method, request, response } = context;
-    const user = requireUserForApi(context);
+    const user = requireUserForApi(services, context);
     if (method === 'GET') sendJson(response, 200, { settings: readSettings(db, user.id) });
     else if (method === 'PUT') sendJson(response, 200, { settings: writeSettings(db, user.id, await readJson(request, MAX_SETTINGS_BYTES)) });
     else throw new HttpError(405, 'methodNotAllowed');
@@ -189,7 +106,7 @@ export function createApp({ db, staticDir, log = (message, error) => console.err
 
   async function handleBlocks(context: Context): Promise<void> {
     const { method, path, request, response } = context;
-    const user = requireUserForApi(context);
+    const user = requireUserForApi(services, context);
     const blockId = BLOCK_PATH.exec(path)?.[1];
     if (path !== '/api/blocks' && !blockId) throw new HttpError(404, 'notFound');
     if (!blockId && method === 'GET') sendJson(response, 200, { blocks: listBlocks(db, user.id) });
@@ -207,7 +124,7 @@ export function createApp({ db, staticDir, log = (message, error) => console.err
       await handleVersions(context, versions[1].toLowerCase(), versions[2]?.toLowerCase());
       return;
     }
-    const user = requireUserForApi(context);
+    const user = requireUserForApi(services, context);
     if (path === '/api/projects') {
       if (method === 'GET') {
         sendJson(response, 200, { projects: listProjects(db, user.id) });
@@ -239,9 +156,10 @@ export function createApp({ db, staticDir, log = (message, error) => console.err
 
   async function handlePreviews(context: Context): Promise<void> {
     const { method, path, request, response } = context;
-    const user = requireUser(context);
+    const user = requireUser(services, context);
     if (method === 'POST' && path === '/api/previews') {
       assertSameSite(request);
+      limitTo(services.limits.write, user.id);
       const parsed = z.object({ html: z.string().min(1).max(MAX_PREVIEW_BYTES) }).safeParse(await readJson(request, MAX_PREVIEW_BYTES * 2));
       if (!parsed.success) throw new HttpError(422, 'invalidPreview');
       sendJson(response, 201, { url: `/preview/${previews.put(user.id, parsed.data.html)}` });
@@ -270,12 +188,17 @@ export function createApp({ db, staticDir, log = (message, error) => console.err
   }
 
   return async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const url = new URL(request.url ?? '/', 'http://localhost');
+    const url = URL.parse(`http://localhost${request.url ?? '/'}`);
+    if (!url) {
+      sendJson(response, 400, { error: 'badRequest' });
+      return;
+    }
     const context: Context = {
       request,
       response,
       method: request.method ?? 'GET',
       path: url.pathname,
+      query: url.searchParams,
       token: parseCookies(request.headers.cookie).get(SESSION_COOKIE),
     };
     try {
@@ -285,7 +208,10 @@ export function createApp({ db, staticDir, log = (message, error) => console.err
       }
       for (const [name, value] of Object.entries(BASE_HEADERS)) response.setHeader(name, value);
       response.setHeader('content-security-policy', APP_POLICY);
-      if (context.path.startsWith('/api/auth/')) await handleAuth(context);
+      if (isSecureRequest(request)) response.setHeader('strict-transport-security', 'max-age=31536000');
+      if (context.path.startsWith('/api/auth/')) await handleAuth(services, context);
+      else if (context.path === '/api/account' || context.path.startsWith('/api/account/')) await handleAccount(services, context);
+      else if (context.path.startsWith('/api/admin/')) await handleAdmin(services, context);
       else if (context.path === '/api/projects' || context.path.startsWith('/api/projects/')) await handleProjects(context);
       else if (context.path === '/api/settings') await handleSettings(context);
       else if (context.path === '/api/blocks' || context.path.startsWith('/api/blocks/')) await handleBlocks(context);

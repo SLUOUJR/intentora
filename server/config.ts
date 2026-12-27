@@ -6,6 +6,9 @@ export interface ServerConfig {
   port: number;
   dataDir: string;
   staticDir: string;
+  root: string;
+  trustProxy: boolean;
+  secretKey: string | undefined;
 }
 
 function parsePort(value: string | undefined, fallback: number): number {
@@ -32,5 +35,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     port: parsePort(env.PORT, 5173),
     dataDir: resolve(env.INTENTORA_DATA_DIR ?? resolve(root, 'data')),
     staticDir: resolve(root, 'dist'),
+    root,
+    trustProxy: env.INTENTORA_TRUST_PROXY === '1',
+    secretKey: env.INTENTORA_SECRET_KEY || undefined,
   };
 }

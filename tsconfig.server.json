@@ -16,5 +16,5 @@
     "outDir": "build/server"
   },
   "include": ["server/**/*.ts", "src/model/schema.ts", "src/prompt/targets.ts", "src/settings/schema.ts", "src/studio/blockSchema.ts"],
-  "exclude": ["server/**/*.test.ts"]
+  "exclude": ["server/**/*.test.ts", "server/testServer.ts"]
 }

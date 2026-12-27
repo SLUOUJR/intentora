@@ -3,9 +3,8 @@ import { z } from 'zod';
 import { projectSchema, type Project } from '../src/model/schema.js';
 import type { Database } from './db.js';
 import { HttpError } from './http.js';
+import { assertStorage, currentPlan } from './plans.js';
 import { getProject } from './projects.js';
-
-export const MAX_VERSIONS_PER_PROJECT = 40;
 
 export interface VersionSummary {
   id: string;
@@ -51,15 +50,18 @@ export function createVersion(db: Database, userId: string, projectId: string, i
   if (kind === 'prompt' && latest && contentOf(getVersion(db, userId, projectId, latest.id)) === contentOf(project)) return latest;
 
   const version: VersionSummary = { id: randomUUID(), name, kind, createdAt: new Date().toISOString() };
-  db.prepare('INSERT INTO project_versions (id, project_id, user_id, name, kind, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(version.id, projectId, userId, name, kind, JSON.stringify(project), version.createdAt);
+  const text = JSON.stringify(project);
+  assertStorage(db, userId, text);
+  db.prepare('INSERT INTO project_versions (id, project_id, user_id, name, kind, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(version.id, projectId, userId, name, kind, text, version.createdAt);
 
   // Automatic versions make room first; versions the user named go last.
   const { count } = db.prepare('SELECT COUNT(*) AS count FROM project_versions WHERE project_id = ?').get(projectId) as { count: number };
-  if (count > MAX_VERSIONS_PER_PROJECT) {
+  // One goes for one added, so moving to a smaller plan never clears out a history.
+  if (count > currentPlan(db, userId).limits.versions) {
     db.prepare(
       `DELETE FROM project_versions WHERE id IN (
-         SELECT id FROM project_versions WHERE project_id = ? AND id <> ? ORDER BY kind = 'manual', created_at LIMIT ?)`,
-    ).run(projectId, version.id, count - MAX_VERSIONS_PER_PROJECT);
+         SELECT id FROM project_versions WHERE project_id = ? AND id <> ? ORDER BY kind = 'manual', created_at LIMIT 1)`,
+    ).run(projectId, version.id);
   }
   return version;
 }

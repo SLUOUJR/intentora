@@ -11,8 +11,9 @@ function intentoraApi(): Plugin {
     name: 'intentora-api',
     apply: 'serve',
     async configureServer(server) {
-      const [{ createApp }, { openDatabase }, { readConfig }] = await Promise.all([import('./server/app'), import('./server/db'), import('./server/config')]);
-      const handle = createApp({ db: openDatabase(process.env.INTENTORA_DATA_DIR ?? readConfig().dataDir), staticDir: null });
+      const [{ createApp }, { openDatabase }, { readConfig }, { openVault }] = await Promise.all([import('./server/app'), import('./server/db'), import('./server/config'), import('./server/vault')]);
+      const { dataDir, secretKey } = readConfig();
+      const handle = createApp({ db: openDatabase(dataDir), staticDir: null, vault: openVault(dataDir, secretKey) });
       server.middlewares.use((request, response, next) => {
         if (request.url?.startsWith('/api/') || request.url?.startsWith('/preview/')) void handle(request, response);
         else next();
