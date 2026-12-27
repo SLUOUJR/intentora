@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { behaviorSchema, type Behavior, type CanvasElement, type Page, type Project } from '../model/schema';
 import { generatePrompt } from '../prompt/generate';
 import { TARGET_PROFILES, type PromptTarget } from '../prompt/targets';
-import { AiError, complete } from './client';
+import { AiError, complete, completeWithPictures } from './client';
 import type { AiSettings } from './settings';
 
 const LANGUAGE_NAMES: Record<string, string> = { en: 'English', ar: 'Arabic' };
@@ -123,10 +123,11 @@ export function extractHtmlDocument(text: string): string {
   return candidate.slice(start, end + '</html>'.length);
 }
 
-export async function buildSite(settings: AiSettings, project: Project, signal?: AbortSignal): Promise<string> {
+export async function buildSite(settings: AiSettings, project: Project, drawings: string[] = [], signal?: AbortSignal): Promise<string> {
   const specification = generatePrompt(project, { target: 'claudeCode', pageIds: project.pages.map((page) => page.id) });
-  const text = await complete(settings, {
+  const { text } = await completeWithPictures(settings, {
     signal,
+    images: drawings,
     maxTokens: BUILD_MAX_TOKENS,
     timeoutMs: BUILD_TIMEOUT_MS,
     system: [
@@ -137,6 +138,7 @@ export async function buildSite(settings: AiSettings, project: Project, signal?:
       'Show empty, loading and error states where the specification defines them, with a small toggle to demonstrate each one.',
       'Use the design tokens as CSS custom properties, respect lang and dir, use logical CSS properties, and make the layout responsive at 390px and 1440px.',
       'Use inline SVG or CSS gradients for images. Respect prefers-reduced-motion.',
+      'Pen drawings over the page explain how it should work; follow what they mean and never draw them on the site.',
       'Reply with the HTML document only, starting with <!DOCTYPE html>, with no explanation.',
     ].join(' '),
     user: specification,

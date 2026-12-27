@@ -4,6 +4,13 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 
 ## [0.0.4] - 2026-12-27
 
+### Added
+
+- Pen: draw directly on the page with a pen, notes, an eraser and colors, by mouse, finger or stylus. Circles, arrows and notes are read into the generated prompt and by Ora, which can turn arrows and named frames into links and pages. The app does not recognize handwriting itself; a connected model that accepts pictures can read it.
+- Export a site as a `.zip` of separate pages, styles, scripts and images that works on any static host.
+- A search title and description for each page.
+- Codex as a prompt target.
+
 ### Security
 
 - Two-step sign-in with any authenticator app, with recovery codes. Each code works once.

@@ -15,6 +15,8 @@ export class AiError extends Error {
 export interface CompletionRequest {
   system: string;
   user: string;
+  // Base64 PNG pictures shown to the model along with the text.
+  images?: string[];
   maxTokens?: number;
   // Describes the expected JSON. Used by runtimes that can enforce it.
   jsonSchema?: object;
@@ -117,11 +119,24 @@ export function extractCompletionText(protocol: 'openai' | 'anthropic' | 'gemini
   return text.slice(0, MAX_RESPONSE_CHARS);
 }
 
+// Many models read text only and refuse a request that holds a picture. The text
+// always describes the picture too, so the request is repeated without it.
+export async function completeWithPictures(settings: AiSettings, request: CompletionRequest): Promise<{ text: string; sawPictures: boolean }> {
+  const sawPictures = (request.images?.length ?? 0) > 0;
+  try {
+    return { text: await complete(settings, request), sawPictures };
+  } catch (error) {
+    if (!sawPictures || !(error instanceof AiError) || error.kind !== 'server') throw error;
+    return { text: await complete(settings, { ...request, images: [] }), sawPictures: false };
+  }
+}
+
 export async function complete(settings: AiSettings, request: CompletionRequest): Promise<string> {
   const base = requireBase(settings);
   const { protocol } = PROVIDERS[settings.providerId];
   const model = settings.model.trim();
   const maxTokens = request.maxTokens ?? DEFAULT_MAX_TOKENS;
+  const images = request.images ?? [];
   const json = { 'Content-Type': 'application/json' };
 
   if (protocol === 'anthropic') {
@@ -130,7 +145,17 @@ export async function complete(settings: AiSettings, request: CompletionRequest)
       {
         method: 'POST',
         headers: { ...json, ...anthropicHeaders(settings) },
-        body: JSON.stringify({ model, max_tokens: maxTokens, system: request.system, messages: [{ role: 'user', content: request.user }] }),
+        body: JSON.stringify({
+          model,
+          max_tokens: maxTokens,
+          system: request.system,
+          messages: [
+            {
+              role: 'user',
+              content: images.length > 0 ? [...images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data } })), { type: 'text', text: request.user }] : request.user,
+            },
+          ],
+        }),
       },
       request.signal,
       request.timeoutMs,
@@ -146,7 +171,7 @@ export async function complete(settings: AiSettings, request: CompletionRequest)
         headers: { ...json, 'x-goog-api-key': settings.apiKey.trim() },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: request.system }] },
-          contents: [{ role: 'user', parts: [{ text: request.user }] }],
+          contents: [{ role: 'user', parts: [...images.map((data) => ({ inlineData: { mimeType: 'image/png', data } })), { text: request.user }] }],
           generationConfig: { maxOutputTokens: maxTokens },
         }),
       },
@@ -172,7 +197,7 @@ export async function complete(settings: AiSettings, request: CompletionRequest)
           options: { num_ctx: LOCAL_CONTEXT_TOKENS, num_predict: maxTokens, temperature: 0.2 },
           messages: [
             { role: 'system', content: request.system },
-            { role: 'user', content: request.user },
+            { role: 'user', content: request.user, ...(images.length > 0 ? { images } : {}) },
           ],
         }),
       },
@@ -194,7 +219,10 @@ export async function complete(settings: AiSettings, request: CompletionRequest)
         [settings.providerId === 'openai' ? 'max_completion_tokens' : 'max_tokens']: maxTokens,
         messages: [
           { role: 'system', content: request.system },
-          { role: 'user', content: request.user },
+          {
+            role: 'user',
+            content: images.length > 0 ? [{ type: 'text', text: request.user }, ...images.map((data) => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${data}` } }))] : request.user,
+          },
         ],
       }),
     },

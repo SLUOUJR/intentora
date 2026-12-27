@@ -5,6 +5,9 @@ import { findPage, useEditor } from '../../store/projectStore';
 import { Button, ColorInput, NumberInput, Section, SelectInput, TextInput } from '../controls';
 import { icons } from '../icons';
 
+// Search results usually cut longer texts.
+const SHOWN_TITLE = 60;
+const SHOWN_DESCRIPTION = 155;
 const PATH_PATTERN = /^\/[A-Za-z0-9\-_/]*$/;
 
 export function PagePanel() {
@@ -17,7 +20,10 @@ export function PagePanel() {
   const edit = (key: string, recipe: (draft: typeof page) => void) =>
     mutate((draft) => recipe(findPage(draft, activePageId)), `${activePageId}:${key}`);
 
+  const length = (text: string, max: number) => <p className={`-mt-1 text-xs ${text.length > max ? 'text-amber-400' : 'text-ink-400'}`}>{t('page.seoLength', { n: text.length, max })}</p>;
+
   return (
+    <>
     <Section
       title={t('inspector.page')}
       action={
@@ -53,6 +59,13 @@ export function PagePanel() {
         <p className="text-xs leading-relaxed text-ink-400">{t(page.mobileLayout === 'auto' ? 'page.mobileAutoHint' : 'page.mobileCustomHint')}</p>
       </div>
     </Section>
+    <Section title={t('page.seo')}>
+      <TextInput label={t('page.seoTitle')} value={page.seo.title} placeholder={page.name} onChange={(value) => edit('seoTitle', (draft) => void (draft.seo.title = value))} />
+      {length(page.seo.title, SHOWN_TITLE)}
+      <TextInput label={t('page.seoDescription')} value={page.seo.description} multiline maxLength={320} placeholder={t('page.seoDescriptionPlaceholder')} onChange={(value) => edit('seoDescription', (draft) => void (draft.seo.description = value))} />
+      {length(page.seo.description, SHOWN_DESCRIPTION)}
+    </Section>
+    </>
   );
 }
 

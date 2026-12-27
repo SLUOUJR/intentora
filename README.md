@@ -7,7 +7,7 @@
 [![Version](https://img.shields.io/badge/version-0.0.4-informational.svg)](CHANGELOG.md)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-339933.svg)](https://nodejs.org/)
 
-Intentora is an open-source web app for planning websites visually. You sketch each page freely, attach *behavior intent* to every element (when it appears, how it moves, what happens on hover and click, its empty, loading and error states), lay out desktop and mobile versions of the same page, and Intentora turns it into a detailed, page-by-page build prompt for AI coding tools such as Claude Code, Cursor, v0 and Lovable.
+Intentora is an open-source web app for planning websites visually. You sketch each page freely, attach *behavior intent* to every element (when it appears, how it moves, what happens on hover and click, its empty, loading and error states), lay out desktop and mobile versions of the same page, and Intentora turns it into a detailed, page-by-page build prompt for AI coding tools such as Claude Code, Codex, Cursor, v0 and Lovable.
 
 Arabic and right-to-left layouts are supported from the start, both in the interface and in the generated prompts.
 
@@ -44,13 +44,14 @@ It is built for designers who hand work to AI builders, for developers who want 
 1. **Sketch** each page on a free canvas, or start from the section library or a description to Ora, the built-in assistant.
 2. **Describe behavior** on every element: how it enters, how it moves, what hover and click do, and what it shows when empty, loading or failing.
 3. **Check** the design with the spec check, which lists the gaps a builder would otherwise guess at, and play it with the live preview.
-4. **Generate** a prompt tailored to Claude Code, Cursor, v0 or Lovable, or run the design as a real site and export it as one HTML file. After later edits, a change prompt carries only what changed.
+4. **Generate** a prompt tailored to Claude Code, Codex, Cursor, v0 or Lovable, or run the design as a real site and export it as one HTML file. After later edits, a change prompt carries only what changed.
 
 ## Features
 
 ### Design
 
 - **Free sketching with smart conversion**: draw rectangles, circles, text, images and lines, type straight on the canvas, line things up with guides, add gradients and shadows, then accept a suggested component (navbar, hero, button, input, card, footer and more) or pick one from 14 component types.
+- **Pen**: draw on the page by mouse, finger or stylus, with notes, an eraser and colors. Circles, arrows and typed notes are read into the prompt. Handwriting is read only by a connected model that accepts pictures.
 - **Section library**: ten ready sections with desktop and mobile layouts and their behavior written, plus your own saved sections.
 - **Design tokens**: a project palette, fonts and radius, applied on the canvas and emitted as CSS variables in the prompt.
 - **Palettes and mirroring**: build a palette from one color or an image with text held to 4.5:1 contrast, and flip the whole site between LTR and RTL.
@@ -74,10 +75,10 @@ It is built for designers who hand work to AI builders, for developers who want 
 
 ### Output
 
-- **Prompts tailored per tool**: Claude Code, Cursor, v0 and Lovable each get a structure that suits how they work.
+- **Prompts tailored per tool**: Claude Code, Codex, Cursor, v0 and Lovable each get a structure that suits how they work.
 - **Change prompts**: Intentora keeps a version each time you copy the full prompt. Edit the design later and get a prompt with only what changed, so the builder updates the site instead of regenerating it.
 - **Navigation flow**: page-to-page links become a Mermaid flowchart inside the prompt.
-- **Run the site**: the design runs as a real site at desktop, tablet and phone sizes and exports as one HTML file, with no AI. Forms validate and show a result but do not deliver messages.
+- **Run the site**: the design runs as a real site at desktop, tablet and phone sizes and exports as one HTML file or a zip of separate pages for any static host, with no AI. Each page can have its own search title and description. Forms validate and show a result but do not deliver messages.
 
 ### Optional AI
 

@@ -1,5 +1,9 @@
+import { translate } from '../i18n';
 import { fontWeightOf } from '../model/appearance';
-import { DEFAULT_LINE_HEIGHT, VIEWPORT_WIDTH, type CanvasElement, type Page, type Project, type Shadow, type Viewport } from '../model/schema';
+import { DEFAULT_LINE_HEIGHT, VIEWPORT_WIDTH, VIEWPORTS, type CanvasElement, type Page, type Project, type Shadow, type Viewport } from '../model/schema';
+import { describeFact } from '../sketch/describe';
+import { sketchPictures } from '../sketch/picture';
+import { readSketch } from '../sketch/read';
 import { colorReference, describeBehavior, elementLabel } from './describe';
 import { buildLayoutTree, describePlacement, flattenTree, type LayoutNode } from './layout';
 import { TARGET_PROFILES, type PromptTarget } from './targets';
@@ -176,6 +180,29 @@ function accessibilityLines(page: Page): string[] {
   ];
 }
 
+export function sketchLines(page: Page, project: Project): string[] {
+  return VIEWPORTS.flatMap((viewport) => readSketch(page, viewport, project.siteDirection).map((fact) => describeFact(fact, (key, params) => translate('en', key, params))));
+}
+
+function sketchSection(page: Page, project: Project): string[] {
+  const lines = sketchLines(page, project);
+  if (lines.length === 0) return [];
+  const pictures = sketchPictures(project, [page.id]).map(({ fileName }) => `\`${fileName}\``);
+  return [
+    '### Hand-drawn explanation',
+    '',
+    `The designer drew over this page with a pen to explain how it works. Use it to understand flow and intent, and do not put the drawing on the site. If ${pictures.join(' or ')} is attached, it shows the original; read any handwriting there.`,
+    '',
+    bullets(lines),
+    '',
+  ];
+}
+
+function seoLines(page: Page): string[] {
+  const { title, description } = page.seo;
+  return [...(title.trim() ? [`Page title: “${quote(title)}”`] : []), ...(description.trim() ? [`Meta description, also used for shared links: “${quote(description)}”`] : [])];
+}
+
 export function houseRulesSection(houseRules: string): string {
   const rules = houseRules.trim();
   return rules ? `## House rules\n\nThe designer sets these for every project. They win over the defaults in this prompt.\n\n${rules}\n` : '';
@@ -192,6 +219,9 @@ export function pageSection(page: Page, index: number, project: Project, include
   const differences = responsiveDifferences(page, project);
   parts.push(`### Desktop vs mobile (${VIEWPORT_WIDTH.mobile}px)`, '');
   parts.push(differences.length ? bullets(differences) : '- Same structure as desktop, stacked to a single column.', '');
+
+  parts.push(...sketchSection(page, project));
+  if (seoLines(page).length) parts.push('### Search and sharing', '', bullets(seoLines(page)), '');
 
   const links = page.elements.filter((element) => element.behavior.click.action === 'navigate' && element.behavior.click.targetPageId);
   if (links.length) {

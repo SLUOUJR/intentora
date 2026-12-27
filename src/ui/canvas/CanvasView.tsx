@@ -4,13 +4,13 @@ import { Group, Layer, Line, Rect, Stage, Transformer } from 'react-konva';
 import { LOCALES, useLocaleStore, useT } from '../../i18n';
 import { limitMove } from '../../model/bounds';
 import { alignToOthers, boundsOf, type Guide } from '../../model/guides';
-import { fontSizeFor, SCREEN_HEIGHT, VIEWPORT_WIDTH, type CanvasElement, type Frame, type ShapeKind } from '../../model/schema';
+import { fontSizeFor, SCREEN_HEIGHT, VIEWPORT_WIDTH, type CanvasElement, type Frame, type InkNote, type ShapeKind } from '../../model/schema';
 import { snapFrame, snapLine, snapMove } from '../../model/snap';
 import { hasBehavior } from '../../prompt/describe';
 import { prefersReducedMotion } from '../../settings/motion';
 import type { Settings } from '../../settings/schema';
 import { useSettings } from '../../settings/store';
-import { findPage, useEditor, type DrawTool } from '../../store/projectStore';
+import { findPage, isInkTool, useEditor, type DrawTool } from '../../store/projectStore';
 import { IconButton } from '../controls';
 import { icons } from '../icons';
 import { useUi } from '../../store/uiStore';
@@ -19,8 +19,11 @@ import { DeviceShell, FirstScreenGuide } from './DeviceShell';
 import { ElementNode, type PreviewState } from './ElementNode';
 import { useFontVersion, useSiteFonts } from './fonts';
 import { fitTextFrame } from './text';
+import { NoteEditor } from './NoteEditor';
+import { SketchLayer } from './SketchLayer';
 import { TextEditor } from './TextEditor';
 import { SHELL_SIZE, useCanvasTheme } from './theme';
+import { usePen } from './usePen';
 import { lerp, lerpFrame, useViewportMorph } from './useViewportMorph';
 
 const TOAST_MS = 2200;
@@ -118,6 +121,8 @@ export function CanvasView() {
   const previewing = useUi((state) => state.previewing);
   const previewRun = useUi((state) => state.previewRun);
   const tool = previewing ? 'select' : editorTool;
+  const inking = isInkTool(tool);
+  const sketchVisible = useUi((state) => state.sketchVisible);
   const selectedIds = useEditor((state) => state.selectedIds);
   const canvasSettings = useSettings((state) => state.settings.canvas);
   const grid = canvasSettings.snap ? canvasSettings.gridSize : null;
@@ -125,6 +130,7 @@ export function CanvasView() {
   useSiteFonts(project.tokens.fonts);
   const fontVersion = useFontVersion();
   const page = findPage(project, activePageId);
+  const sketch = page.sketch[viewport];
   const compact = useCompactLayout();
   const artboardTop = (compact ? COMPACT_CONTROLS_TOP : CONTROLS_TOP) + SHELL_SIZE[viewport].top;
   const artboardBottom = compact ? (previewing ? COMPACT_PREVIEW_BOTTOM : COMPACT_ARTBOARD_BOTTOM) : ARTBOARD_BOTTOM;
@@ -142,6 +148,7 @@ export function CanvasView() {
   // How far the site is scrolled inside the device while previewing.
   const [pageScroll, setPageScroll] = useState(0);
   const [draft, setDraft] = useState<{ start: Point; end: Point; mode: 'draw' | 'marquee'; square?: boolean } | null>(null);
+  const [noteDraft, setNoteDraft] = useState<InkNote | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -253,6 +260,20 @@ export function CanvasView() {
     };
   };
 
+  const pen = usePen({
+    tool,
+    sketch,
+    zoom,
+    toPage: (event) => {
+      const box = containerRef.current?.getBoundingClientRect();
+      return {
+        x: Math.min(Math.max(0, (event.clientX - (box?.left ?? 0) - offset.x) / zoom), siteWidth),
+        y: Math.min(Math.max(0, (event.clientY - (box?.top ?? 0) - offset.y) / zoom), siteHeight),
+      };
+    },
+    onNote: setNoteDraft,
+  });
+
   const drawnFrame = (drawTool: DrawTool, start: Point, end: Point, square: boolean): Frame => {
     const shape = drawTool === 'circle' ? 'rect' : drawTool;
     const isSquare = drawTool === 'circle' || (square && shape !== 'line');
@@ -272,6 +293,7 @@ export function CanvasView() {
     const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     for (const node of nodesRef.current.values()) if (node.isDragging()) node.stopDrag();
     setDraft(null);
+    pen.cancel();
     gestureRef.current = {
       kind: 'pinch',
       distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
@@ -319,6 +341,11 @@ export function CanvasView() {
       if (pointer && isTouch(event.evt)) gestureRef.current = { kind: 'pan', pointer, scroll: { x: 0, y: pageScroll } };
       return;
     }
+    if (inking) {
+      const pointer = stage.getPointerPosition();
+      if (pointer && isTouch(event.evt) && pen.isResting()) gestureRef.current = { kind: 'pan', pointer, scroll };
+      return;
+    }
     if (tool !== 'select') {
       setDraft({ start: point, end: point, mode: 'draw' });
       return;
@@ -352,7 +379,7 @@ export function CanvasView() {
     }
     if (!draft) return;
     setDraft(null);
-    if (draft.mode === 'draw' && tool !== 'select') {
+    if (draft.mode === 'draw' && tool !== 'select' && !inking) {
       addElement(tool, drawnFrame(tool, draft.start, draft.end, draft.square ?? false));
       // New text is ready to type; on phones the edit sheet does that job.
       if (tool === 'text' && !compact) setEditingId(useEditor.getState().selectedIds[0] ?? null);
@@ -451,7 +478,7 @@ export function CanvasView() {
   };
 
   const handleEditText = (id: string) => {
-    if (previewing) return;
+    if (previewing || inking) return;
     selectOnly(id);
     const element = page.elements.find((candidate) => candidate.id === id);
     if (!element || element.shape === 'image' || element.shape === 'line') return;
@@ -481,7 +508,7 @@ export function CanvasView() {
     setScroll((current) => clampScroll({ x: current.x + (event.evt.shiftKey ? event.evt.deltaY : event.evt.deltaX), y: current.y + (event.evt.shiftKey ? 0 : event.evt.deltaY) }));
   };
 
-  const draftFrame = draft ? (draft.mode === 'draw' && tool !== 'select' ? drawnFrame(tool, draft.start, draft.end, draft.square ?? false) : normalize(draft.start, draft.end)) : null;
+  const draftFrame = draft ? (draft.mode === 'draw' && tool !== 'select' && !inking ? drawnFrame(tool, draft.start, draft.end, draft.square ?? false) : normalize(draft.start, draft.end)) : null;
   const previewFor = (frame: Frame): PreviewState | null =>
     previewing
       ? { run: previewRun, inView: frame.y - pageScroll < deviceHeight * 0.92, reducedMotion, onAction: handlePreviewAction }
@@ -496,7 +523,7 @@ export function CanvasView() {
   return (
     <div
       ref={containerRef}
-      className={`relative h-full w-full touch-none overflow-hidden ${BACKGROUND[canvasSettings.grid]} md:rounded-[20px] ${tool === 'select' ? '' : 'cursor-crosshair'}`}
+      className={`relative h-full w-full touch-none overflow-hidden ${BACKGROUND[canvasSettings.grid]} md:rounded-[20px] ${tool === 'select' ? '' : tool === 'eraser' ? 'cursor-cell' : 'cursor-crosshair'}`}
       data-testid="canvas"
       // Pinches are taken before Konva sees them; otherwise it starts dragging
       // the element under a finger and swallows the rest of the gesture.
@@ -525,6 +552,10 @@ export function CanvasView() {
           onMouseUp={handleStagePointerUp}
           onTouchEnd={handleStagePointerUp}
           onWheel={handleWheel}
+          onPointerDown={pen.onPointerDown}
+          onPointerMove={pen.onPointerMove}
+          onPointerUp={pen.onPointerUp}
+          onPointerCancel={pen.cancel}
         >
           <Layer>
             <Group x={offset.x} y={offset.y} scaleX={shownZoom} scaleY={shownZoom}>
@@ -605,6 +636,9 @@ export function CanvasView() {
               }}
             />
           </Layer>
+          {!previewing && !morphing && (sketchVisible || inking) && (
+            <SketchLayer sketch={sketch.filter((ink) => ink.id !== noteDraft?.id)} offset={offset} zoom={zoom} width={siteWidth} height={siteHeight} liveRef={pen.liveRef} registerInk={pen.registerInk} />
+          )}
         </Stage>
       )}
 
@@ -619,6 +653,8 @@ export function CanvasView() {
           onDone={finishEditing}
         />
       )}
+
+      {noteDraft && inking && <NoteEditor key={noteDraft.id} note={noteDraft} left={offset.x + noteDraft.x * zoom} top={offset.y + noteDraft.y * zoom} maxLeft={size.width} onDone={() => setNoteDraft(null)} />}
 
       {!compact && !previewing && !morphing && hasSize && siteHeight < MAX_PAGE_HEIGHT && (viewport === 'desktop' || page.mobileLayout === 'custom') && (
         <button
@@ -639,8 +675,8 @@ export function CanvasView() {
         </p>
       )}
 
-      {visibleElements.length === 0 && (
-        <p className="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm text-ink-400">{t('canvas.empty')}</p>
+      {visibleElements.length === 0 && sketch.length === 0 && (
+        <p className="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm text-ink-400">{t(inking ? 'pen.hint' : 'canvas.empty')}</p>
       )}
 
       <div className="glass-strong absolute end-4 bottom-4 flex items-center gap-1 rounded-2xl p-1 max-md:end-3 max-md:top-3 max-md:bottom-auto">
@@ -657,6 +693,11 @@ export function CanvasView() {
             {icons.zoomIn}
           </IconButton>
         </span>
+        {sketch.length > 0 && !inking && !previewing && (
+          <IconButton label={t(sketchVisible ? 'pen.hide' : 'pen.show')} onClick={() => useUi.getState().setSketchVisible(!sketchVisible)} testId="sketch-toggle">
+            {sketchVisible ? icons.eye : icons.eyeOff}
+          </IconButton>
+        )}
         <IconButton
           label={t('tools.zoomFit')}
           testId="zoom-fit"

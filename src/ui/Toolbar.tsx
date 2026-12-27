@@ -1,8 +1,9 @@
 import { useT } from '../i18n';
-import { useEditor, type Tool } from '../store/projectStore';
+import { isInkTool, useEditor, type Tool } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { IconButton } from './controls';
 import { icons } from './icons';
+import { PenBar } from './PenBar';
 import { useCompactLayout } from './useCompactLayout';
 
 const TOOLS = [
@@ -57,7 +58,30 @@ export function Toolbar() {
     );
   }
 
+  if (isInkTool(tool)) return <PenBar compact={compact} />;
+
+  const penButton = (
+    <button
+      type="button"
+      onClick={() => {
+        setTool('pen');
+        useUi.getState().setSketchVisible(true);
+      }}
+      title={t('tools.pen')}
+      data-testid="tool-pen"
+      data-tour="pen"
+      className={`flex items-center gap-2 text-sm font-semibold text-ink-100 ${
+        compact ? 'glass-strong !absolute end-3 bottom-20 z-10 h-12 rounded-full px-4' : 'h-9 rounded-[10px] bg-ink-700 px-3 hover:bg-ink-600'
+      }`}
+    >
+      <span className="text-signal">{icons.pen}</span>
+      {t('pen.draw')}
+    </button>
+  );
+
   return (
+    <>
+    {compact && penButton}
     <div
       role="toolbar"
       aria-label={t('tools.label')}
@@ -69,6 +93,7 @@ export function Toolbar() {
           {entry.icon}
         </IconButton>
       ))}
+      {!compact && penButton}
       <Divider />
       {!compact && (
         // Grouping also has shortcuts, so it gives way first in a narrow window.
@@ -99,5 +124,6 @@ export function Toolbar() {
         <span className="text-signal">{icons.play}</span>
       </IconButton>
     </div>
+    </>
   );
 }

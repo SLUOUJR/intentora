@@ -36,6 +36,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('editElement'), target, text: z.string().max(4000).optional(), name: short.optional(), fill: hex.optional(), textColor: hex.optional(), scaleText: z.number().min(0.5).max(2).optional() }),
   z.object({
     type: z.literal('setBehavior'),
+    page: short.optional(),
     target,
     appear: z.enum(APPEAR_TRIGGERS).optional(),
     delayMs: z.number().int().min(0).max(60_000).optional(),

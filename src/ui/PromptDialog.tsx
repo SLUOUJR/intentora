@@ -4,10 +4,11 @@ import { refinePrompt } from '../ai/tasks';
 import { useAiTask } from '../ai/useAiTask';
 import { createVersion } from '../api/library';
 import { useT } from '../i18n';
-import { downloadText, fileSlug } from '../persistence/projectFile';
+import { downloadBlob, downloadText, fileSlug } from '../persistence/projectFile';
 import { countElements, generatePrompt } from '../prompt/generate';
 import { PROMPT_TARGETS, TARGET_PROFILES, type PromptTarget } from '../prompt/targets';
 import { useSettings } from '../settings/store';
+import { renderSketch, sketchPictures } from '../sketch/picture';
 import { useEditor } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { copyText } from './clipboard';
@@ -67,6 +68,11 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
       setRefined({ source, text });
       setView('refined');
     }
+  };
+
+  const pictures = sketchPictures(project, pageIds);
+  const downloadPictures = async () => {
+    for (const picture of pictures) downloadBlob(picture.fileName, await renderSketch(project, picture));
   };
 
   const fileName = `${fileSlug(project.name)}-${target}${view === 'refined' && refinedText ? '-refined' : ''}.md`;
@@ -139,6 +145,14 @@ export function PromptDialog({ onClose }: { onClose: () => void }) {
             {icons.sparkle}
             {aiReady ? t('prompt.refine') : t('ai.setUp')}
           </Button>
+        )}
+        {pictures.length > 0 && (
+          <span title={t('prompt.drawingsHint')}>
+            <Button variant="outline" onClick={() => void downloadPictures()} testId="prompt-drawings">
+              {icons.pen}
+              {t('prompt.drawings', { n: pictures.length })}
+            </Button>
+          </span>
         )}
         <Button variant="outline" onClick={() => downloadText(fileName, shown, 'text/markdown')}>
           {icons.download}

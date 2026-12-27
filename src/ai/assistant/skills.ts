@@ -1,4 +1,5 @@
 import type { Project } from '../../model/schema';
+import { hasSketch } from '../../sketch/read';
 import { normalizeName, sameName } from '../../site/targets';
 import type { AssistantAction, SectionKind } from './actions';
 import { BUSINESS_TYPES, BUSINESS_WORDS, planSite, siteWords, type BusinessType, type SiteLocale } from './content';
@@ -18,7 +19,11 @@ export type Understanding =
   | { kind: 'thanks' }
   | { kind: 'help' }
   | { kind: 'identity' }
+  | { kind: 'readDrawing' }
   | { kind: 'unknown' };
+
+// The words are in the form normalizeName returns.
+const DRAWING = /(?:^| )(?:(?:read|explain|understand|apply|look at|see) (?:my |the |this )?(?:drawing|sketch)|what did i draw|(?:اقرا|افهم|فهمت|اشرح|شوف|طبق|نفذ|فسر)(?: لي)? (?:ال)?رسم(?:ي|تي|ه|تها)?|(?:وش|ايش|ماذا) رسمت)(?= |$)/;
 
 const PREFIX = /^(وال|بال|فال|لل|ال|و|ب|ل|ف)(?=\p{L}{3})/u;
 
@@ -185,6 +190,8 @@ export function understand(raw: string, project: Project, context: { activePageI
   const { text } = phrase;
   if (!text) return { kind: 'unknown' };
 
+  if (DRAWING.test(text)) return { kind: 'readDrawing' };
+
   const wantsRun = mentions(phrase, ['run', 'launch', 'preview', 'شغل', 'شغله', 'تشغيل', 'جرب', 'عاين', 'معاينه']);
   const wantsExport = mentions(phrase, ['export', 'download', 'html', 'صدر', 'تصدير', 'حمل', 'نزل']);
   const wantsPrompt = mentions(phrase, ['prompt', 'برومت', 'برومبت', 'بروميت']);
@@ -264,7 +271,7 @@ export function understand(raw: string, project: Project, context: { activePageI
 }
 
 function finish(actions: AssistantAction[], building: boolean, business: BusinessType | null, project: Project): Understanding {
-  const hasWork = project.pages.some((page) => page.elements.length > 0);
+  const hasWork = project.pages.some((page) => page.elements.length > 0 || hasSketch(page));
   return building && business && hasWork ? { kind: 'confirmBuild', type: business, actions } : { kind: 'actions', actions };
 }
 

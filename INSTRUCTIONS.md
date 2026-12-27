@@ -23,6 +23,7 @@ src/
   api/          typed client for the server API and the auth store
   persistence/  autosave to the server, JSON import/export, and the pre-0.0.3 IndexedDB store (read once to migrate)
   prompt/       layout analysis, behavior descriptions, per-tool profiles, prompt generator
+  sketch/       pen drawings: stroke geometry, reading marks and arrows, wording and pictures
   quality/      deterministic spec check (gaps, contrast, tap targets) and health score
   ai/           provider presets, fetch-based client for three wire protocols, key storage, AI tasks
   studio/       section library, motion timeline, palettes, mirroring and change prompts (pure functions, no UI)
@@ -61,6 +62,14 @@ e2e/            Playwright tests, run against a production build with a temporar
 - There is no payment provider. Members request a plan and an admin approves it with an end date. A provider would call `assignPlan` from a verified webhook.
 - Record security-relevant changes with `record` (`server/audit.ts`), add the action to both `AuditAction` lists and give it an `event.*` message. Never put project names or secrets in `detail`.
 
+### Pen drawings
+
+- Ink lives in `page.sketch.desktop` and `page.sketch.mobile`, apart from `elements`. It explains the design and is never part of it: the running site and exports ignore it.
+- `readSketch` (`src/sketch/read.ts`) turns ink into facts: circled elements, arrows between elements, shapes, notes and leftover strokes. It is deterministic. `describeFact` words those facts for the prompt and the assistant, so both say the same thing.
+- Handwriting is not recognized. Typed notes are read exactly; handwritten words only reach a connected model that accepts pictures, through `renderSketch`. `completeWithPictures` tries again without the picture when a model refuses it.
+- `actionsFromSketch` (`src/sketch/toActions.ts`) turns named frames into pages and arrows into behaviors. It runs only when the user applies the reading.
+- Pointer input is in `src/ui/canvas/usePen.ts`. One finger draws and two fingers move the page; once a stylus is seen, touch no longer draws.
+
 ### Studio, settings and commands
 
 - A change prompt compares two stored projects by page and element id (`src/studio/changes.ts`). Anything new in the element schema must be added there, or edits to it will be missing from the prompt.
@@ -84,6 +93,8 @@ Konva (MIT) was chosen over the tldraw SDK because tldraw requires a license key
 ## Assistant and running sites
 
 - `src/site/compile.ts` turns a project into one HTML file that runs every behavior. It is deterministic and needs no model. Project text is escaped, links are limited to http(s), mail and phone, and the preview uses the same sandbox as built sites. Add new behavior types there and in `runtime.ts`.
+- `compileSiteFiles` produces the same site as separate pages, styles, scripts and images for the `.zip` export (`src/site/zip.ts`). Links between pages are relative, so the folder works on any static host and from disk.
+- Search titles and descriptions come from `page.seo`; an empty title falls back to the page and project names.
 - `src/ai/assistant/actions.ts` lists everything the assistant can do. Built-in skills (`skills.ts`) and connected models (`model.ts`) both produce these actions, `apply.ts` runs them on a draft, and one request is one undo step.
 - Teach the assistant new wording by adding the sentence to `REQUESTS` in `skills.test.ts` first, then the words to `skills.ts`. Words are stored in the form `normalizeName` returns.
 - `KNOWLEDGE` in `model.ts` must stay small: it shares an 8k-token window with the design and the answer on local models.

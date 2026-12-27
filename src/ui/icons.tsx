@@ -107,6 +107,24 @@ export const icons = {
       <path d="M6 9H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1z" fill="currentColor" />
     </Icon>
   ),
+  pen: (
+    <Icon>
+      <path d="M4 20c4-1 3-5 6-5s1 4 5 3" />
+      <path d="M10 11l7.5-7.5a2.1 2.1 0 0 1 3 3L13 14l-3.6.6z" />
+    </Icon>
+  ),
+  note: (
+    <Icon>
+      <path d="M5 4h14v11l-5 5H5z" />
+      <path d="M19 15h-5v5M9 9h6M9 13h3" />
+    </Icon>
+  ),
+  eraser: (
+    <Icon>
+      <path d="M8.5 19L4 14.5a1.5 1.5 0 0 1 0-2.1L12.4 4a1.5 1.5 0 0 1 2.1 0L20 9.5a1.5 1.5 0 0 1 0 2.1L12.6 19z" />
+      <path d="M8.5 8l7.5 7.5M8 19h12" />
+    </Icon>
+  ),
   text: (
     <Icon>
       <path d="M5 6V4h14v2M12 4v16M9 20h6" />

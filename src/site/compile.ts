@@ -15,6 +15,11 @@ export interface SiteNote {
   name: string;
 }
 
+export interface SiteFile {
+  path: string;
+  content: string | Uint8Array<ArrayBuffer>;
+}
+
 export interface CompiledSite {
   html: string;
   // Things the running site cannot honor exactly, so the editor can say so.
@@ -130,8 +135,13 @@ class SiteCompiler {
   private dialogs: string[] = [];
   private hasTitle = false;
   private page!: Page;
+  private readonly images = new Map<string, SiteFile>();
 
-  constructor(private readonly project: Project) {
+  // With `folders`, every page is a file of its own; without, one file holds them all.
+  constructor(
+    private readonly project: Project,
+    private readonly folders: Map<Page, string> | null = null,
+  ) {
     this.rtl = project.siteDirection === 'rtl';
     this.words = project.siteLanguage.toLowerCase().startsWith('ar') ? WORDS.ar : WORDS.en;
     for (const page of project.pages) for (const element of page.elements) this.ids.set(this.key(page, element), `e${this.ids.size + 1}`);
@@ -140,6 +150,21 @@ class SiteCompiler {
   compile(bridge: boolean): string {
     const { project } = this;
     const body = project.pages.map((page) => this.pageHtml(page)).join('\n');
+    const [first] = project.pages;
+    return this.documentHtml(body, first ? this.headOf(first) : [], `<style>${this.styles()}</style>`, [`<script>${SITE_RUNTIME}</script>`, ...(bridge ? [`<script>${PREVIEW_BRIDGE}</script>`] : [])]);
+  }
+
+  compileFiles(): SiteFile[] {
+    const pages = this.project.pages.map((page) => {
+      const body = this.pageHtml(page);
+      const asset = (name: string) => this.relative(`assets/${name}`);
+      return { path: `${this.folders?.get(page) ?? ''}index.html`, content: this.documentHtml(body, this.headOf(page), `<link rel="stylesheet" href="${asset('site.css')}">`, [`<script src="${asset('site.js')}"></script>`]) };
+    });
+    return [...pages, { path: 'assets/site.css', content: this.styles() }, { path: 'assets/site.js', content: SITE_RUNTIME }, ...this.images.values()];
+  }
+
+  private styles(): string {
+    const { project } = this;
     const { colors, fonts, radius } = project.tokens;
     const tokens = [
       ...Object.entries(colors).map(([name, value]) => `--color-${name}:${value}`),
@@ -147,31 +172,71 @@ class SiteCompiler {
       `--font-body:${this.fontStack(fonts.body)}`,
       `--radius:${radius}px`,
     ].join(';');
-    const description = project.description.trim();
+    return `:root{${tokens}}${SITE_STYLES}${this.css.desktop.join('\n')}\n@media (max-width:899px){\n${this.css.mobile.join('\n')}\n}`;
+  }
+
+  private titleOf(page: Page): string {
+    return page.seo.title.trim() || (page.path === '/' ? this.project.name : `${page.name} · ${this.project.name}`);
+  }
+
+  private descriptionOf(page: Page): string {
+    return (page.seo.description.trim() || this.project.description.trim()).slice(0, 320);
+  }
+
+  private headOf(page: Page): string[] {
+    const [title, description] = [escapeHtml(this.titleOf(page)), escapeHtml(this.descriptionOf(page))];
+    return [
+      `<title>${title}</title>`,
+      `<meta property="og:type" content="website">`,
+      `<meta property="og:title" content="${title}">`,
+      ...(description ? [`<meta name="description" content="${description}">`, `<meta property="og:description" content="${description}">`] : []),
+    ];
+  }
+
+  private documentHtml(body: string, head: string[], styles: string, scripts: string[]): string {
+    const { project } = this;
     return [
       '<!DOCTYPE html>',
       `<html lang="${escapeHtml(project.siteLanguage)}" dir="${project.siteDirection}">`,
       '<head>',
       '<meta charset="utf-8">',
       '<meta name="viewport" content="width=device-width,initial-scale=1">',
-      `<title>${escapeHtml(project.name)}</title>`,
-      ...(description ? [`<meta name="description" content="${escapeHtml(description.slice(0, 300))}">`] : []),
+      ...head,
       this.fontLink(),
-      `<style>:root{${tokens}}`,
-      SITE_STYLES + this.css.desktop.join('\n'),
-      `@media (max-width:899px){\n${this.css.mobile.join('\n')}\n}</style>`,
+      styles,
       '</head>',
       '<body>',
       body,
       '<div id="site-toast" role="status" aria-live="polite"></div>',
       `<script type="application/json" id="site-words">${JSON.stringify(this.words)}</script>`,
-      `<script>${SITE_RUNTIME}</script>`,
-      ...(bridge ? [`<script>${PREVIEW_BRIDGE}</script>`] : []),
+      ...scripts,
       '</body>',
       '</html>',
     ]
       .filter(Boolean)
       .join('\n');
+  }
+
+  // From the page being written to a path at the root of the site.
+  private relative(path: string): string {
+    const depth = (this.folders?.get(this.page) ?? '').split('/').length - 1;
+    return '../'.repeat(depth) + path;
+  }
+
+  private pageLink(target: Page | undefined): { href: string; go: string } {
+    const folder = target && this.folders?.get(target);
+    if (folder === undefined) return { href: `#${target?.path ?? '/'}`, go: target?.path ?? '/' };
+    // Naming the file keeps links working when the folder is opened without a server.
+    const file = this.relative(`${folder}index.html`);
+    return { href: file, go: file };
+  }
+
+  private imageSource(data: string): string {
+    if (!this.folders) return data;
+    const [, type = 'png', body = ''] = /^data:image\/(\w+);base64,(.*)$/.exec(data) ?? [];
+    const file = this.images.get(data) ?? { path: `assets/image-${this.images.size + 1}.${type === 'jpeg' ? 'jpg' : type}`, content: Uint8Array.from(atob(body), (char) => char.charCodeAt(0)) };
+    this.images.set(data, file);
+    return this.relative(file.path);
   }
 
   private key(page: Page, element: CanvasElement): string {
@@ -216,10 +281,9 @@ class SiteCompiler {
 
     const id = `p${this.project.pages.indexOf(page) + 1}`;
     for (const viewport of VIEWPORTS) this.css[viewport].push(`#${id} .stage{height:${units(this.contentHeight(page, inPage, viewport))}}`);
-    const title = page.path === '/' ? this.project.name : `${page.name} · ${this.project.name}`;
-    const first = page === this.project.pages[0];
+    const isShown = this.folders !== null || page === this.project.pages[0];
     return [
-      `<div class="page" id="${id}" data-route="${escapeHtml(page.path)}" data-title="${escapeHtml(title)}"${first ? '' : ' hidden'}>`,
+      `<div class="page" id="${id}" data-route="${escapeHtml(page.path)}" data-title="${escapeHtml(this.titleOf(page))}" data-description="${escapeHtml(this.descriptionOf(page))}"${isShown ? '' : ' hidden'}>`,
       stickyHtml,
       `<main class="stage">\n${content}\n</main>`,
       ...this.dialogs,
@@ -323,7 +387,7 @@ class SiteCompiler {
       if (label) attributes.push(`aria-label="${escapeHtml(label)}"`);
       // HTML forbids a control inside a control, so an inner one is a plain clickable box.
       if (insideControl) return { tag: 'div', attributes };
-      if (action.act === 'route') return { tag: 'a', attributes: [...attributes, `href="#${escapeHtml(this.routeOf(element))}"`] };
+      if (action.act === 'route') return { tag: 'a', attributes: [...attributes, `href="${escapeHtml(this.pageLink(this.targetOf(element)).href)}"`] };
       if (action.act === 'link') return { tag: 'a', attributes: [...attributes, `href="${escapeHtml(externalUrl(element.behavior.click.target) ?? '')}"`, 'target="_blank"', 'rel="noopener noreferrer"'] };
       if (element.component === 'button' || element.shape === 'text') return { tag: 'button', attributes: [...attributes, 'type="button"'] };
       // Cards and sections can hold blocks that are not allowed inside a button.
@@ -333,8 +397,8 @@ class SiteCompiler {
     return { tag: element.shape === 'rect' ? (tags[element.component] ?? 'div') : 'div', attributes };
   }
 
-  private routeOf(element: CanvasElement): string {
-    return this.project.pages.find((page) => page.id === element.behavior.click.targetPageId)?.path ?? '/';
+  private targetOf(element: CanvasElement): Page | undefined {
+    return this.project.pages.find((page) => page.id === element.behavior.click.targetPageId);
   }
 
   private actionAttributes(element: CanvasElement): SiteAction {
@@ -350,7 +414,7 @@ class SiteCompiler {
           this.note('targetMissing', element);
           return none;
         }
-        return act('route', [`data-href="${escapeHtml(this.routeOf(element))}"`]);
+        return act('route', [`data-href="${escapeHtml(this.pageLink(this.targetOf(element)).go)}"`]);
       case 'openModal': {
         const modal = findByIntent(this.page, element, target, 'modal');
         if (modal) return act('modal', [`data-to="d-${this.idOf(modal)}"`, 'aria-haspopup="dialog"']);
@@ -404,7 +468,7 @@ class SiteCompiler {
   private content(element: CanvasElement): string {
     const text = element.text.trim();
     const tip = element.behavior.hover.effect === 'showTooltip' ? `<span class="tip" role="tooltip">${escapeHtml(element.behavior.hover.note.trim() || element.name)}</span>` : '';
-    if (element.shape === 'image') return `${element.imageData ? `<img src="${element.imageData}" alt="${escapeHtml(element.name)}">` : `<div class="art" role="img" aria-label="${escapeHtml(element.name)}"></div>`}${tip}`;
+    if (element.shape === 'image') return `${element.imageData ? `<img src="${this.imageSource(element.imageData)}" alt="${escapeHtml(element.name)}">` : `<div class="art" role="img" aria-label="${escapeHtml(element.name)}"></div>`}${tip}`;
     if (element.component === 'input') return this.fieldHtml(element);
     if (element.component === 'navbar' && text) return this.navHtml(text);
     return this.textHtml(element, text) + tip;
@@ -431,17 +495,21 @@ class SiteCompiler {
 
   private navHtml(text: string): string {
     const parts = menuLabels(text);
-    const home = this.project.pages[0]?.path ?? '/';
     const [brand = '', ...links] = parts;
     const items = links.map((label) => {
       const page = menuPage(this.project, label);
-      if (page) return `<a href="#${escapeHtml(page.path)}" data-act="route" data-href="${escapeHtml(page.path)}">${escapeHtml(label)}</a>`;
+      if (page) return this.menuLink(page, label);
       const section = this.page.elements.find((candidate) => candidate.component !== 'navbar' && candidate.name.trim() && sameName(candidate.name, label));
       if (section) return `<a href="#${escapeHtml(this.page.path)}" data-act="scroll" data-to="${this.idOf(section)}">${escapeHtml(label)}</a>`;
       return `<span>${escapeHtml(label)}</span>`;
     });
     const menu = links.length ? `<button type="button" class="menu-button" data-act="menu" aria-expanded="false" aria-label="${this.words.menu}">☰</button><nav class="links">${items.join('')}</nav>` : '';
-    return `<a class="brand" href="#${escapeHtml(home)}" data-act="route" data-href="${escapeHtml(home)}">${escapeHtml(brand)}</a>${menu}`;
+    return `${this.menuLink(this.project.pages[0], brand, 'brand')}${menu}`;
+  }
+
+  private menuLink(page: Page | undefined, label: string, className = ''): string {
+    const { href, go } = this.pageLink(page);
+    return `<a${className ? ` class="${className}"` : ''} href="${escapeHtml(href)}" data-act="route" data-href="${escapeHtml(go)}">${escapeHtml(label)}</a>`;
   }
 
   private fieldHtml(element: CanvasElement): string {
@@ -471,4 +539,26 @@ class SiteCompiler {
 export function compileSite(project: Project, { bridge = false }: { bridge?: boolean } = {}): CompiledSite {
   const compiler = new SiteCompiler(project);
   return { html: compiler.compile(bridge), notes: compiler.notes };
+}
+
+// Two pages may share an address in the design, but not a folder on disk.
+function pageFolders(project: Project): Map<Page, string> {
+  const home = project.pages.find((page) => page.path === '/') ?? project.pages[0];
+  const taken = new Set(['', 'assets/']);
+  return new Map(
+    project.pages.map((page): [Page, string] => {
+      if (page === home) return [page, ''];
+      const base = page.path.split('/').filter(Boolean).join('/') || 'page';
+      let folder = `${base}/`;
+      // Compared in lower case, since Windows and macOS do not tell the two apart.
+      for (let index = 2; taken.has(folder.toLowerCase()); index += 1) folder = `${base}-${index}/`;
+      taken.add(folder.toLowerCase());
+      return [page, folder];
+    }),
+  );
+}
+
+// The same site as separate files, ready for any static host.
+export function compileSiteFiles(project: Project): SiteFile[] {
+  return new SiteCompiler(project, pageFolders(project)).compileFiles();
 }

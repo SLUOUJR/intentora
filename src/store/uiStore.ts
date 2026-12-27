@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Behavior } from '../model/schema';
+import { INK_COLORS, INK_WIDTHS } from '../sketch/pen';
 import { readFlag, writeFlag } from '../persistence/localFlags';
 
 const COMPANION_KEY = 'intentora.companion';
@@ -25,6 +26,12 @@ interface UiState {
   sheet: MobileSheet | null;
   build: BuildResult | null;
   studioTab: StudioTab;
+  penColor: string;
+  // In screen pixels, so a line feels the same at any zoom.
+  penWidth: number;
+  sketchVisible: boolean;
+  setPen: (pen: Partial<Pick<UiState, 'penColor' | 'penWidth'>>) => void;
+  setSketchVisible: (visible: boolean) => void;
   companion: boolean;
   toggleCompanion: () => void;
   open: (dialog: Dialog) => void;
@@ -50,6 +57,11 @@ export const useUi = create<UiState>((set, get) => ({
   build: null,
   studioTab: 'blocks',
   openStudio: (studioTab) => set({ studioTab, dialog: 'studio', returnTo: null, sheet: null }),
+  penColor: INK_COLORS[0],
+  penWidth: INK_WIDTHS.medium,
+  sketchVisible: true,
+  setPen: (pen) => set(pen),
+  setSketchVisible: (sketchVisible) => set({ sketchVisible }),
   companion: readFlag(COMPANION_KEY) !== 'off',
   toggleCompanion: () => {
     const companion = !get().companion;
