@@ -753,6 +753,7 @@ export const ar: Messages = {
   'whatsNew.title': 'الجديد في الإصدار v{version}',
   'whatsNew.close': 'فهمت',
   'whatsNew.startTour': 'ابدأ الجولة',
+  'whatsNew.source': 'الكود المصدري والرخصة',
   'topbar.saveFailed': 'لم يُحفظ بعد، جارٍ إعادة المحاولة',
   'auth.setupTitle': 'أنشئ حسابك',
   'auth.setupBody': 'هذا أول تشغيل. هذا الحساب يملك كل المشاريع في قاعدة البيانات المدمجة.',

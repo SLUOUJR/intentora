@@ -751,6 +751,7 @@ export const en = {
   'whatsNew.title': 'What’s new in v{version}',
   'whatsNew.close': 'Got it',
   'whatsNew.startTour': 'Take the tour',
+  'whatsNew.source': 'Source code and license',
   'topbar.saveFailed': 'Not saved yet, retrying',
   'auth.setupTitle': 'Create your account',
   'auth.setupBody': 'This is the first start. This account owns every project in the built-in database.',

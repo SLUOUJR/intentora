@@ -23,6 +23,7 @@ All notable changes to Intentora are recorded here. The format follows [Keep a C
 
 ### Changed
 
+- The license is now AGPL-3.0 instead of MIT. Anyone who distributes a modified version, or offers one over a network, must share its source, and may not use the Intentora name or logo for it. Sites and prompts you make stay yours. See [NOTICE.md](NOTICE.md). Version 0.0.3 and earlier keep the MIT License.
 - The database upgrades itself on the first start. Version 0.0.3 cannot open it afterwards, so copy the `data` folder first if you may go back.
 - `npm run reset-password` also turns off two-step sign-in.
 

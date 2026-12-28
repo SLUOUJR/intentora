@@ -3,7 +3,7 @@
 **Sketch the site. Capture the intent. Ship the prompt.**
 
 [![CI](https://github.com/SLUOUJR/intentora/actions/workflows/ci.yml/badge.svg)](https://github.com/SLUOUJR/intentora/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.0.4-informational.svg)](CHANGELOG.md)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-339933.svg)](https://nodejs.org/)
 
@@ -219,4 +219,10 @@ Contributions are welcome: bug reports with steps to reproduce, prompt-profile i
 
 ## License
 
-[MIT](LICENSE)
+Copyright (C) 2026 SLUOUJR. Intentora is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+
+- You may use, study, change and share it. If you distribute a modified version, or let others use one over a network, you must offer them its source code under the same license and keep the copyright notices.
+- The Intentora name and logo are not licensed for modified versions.
+- Sites and prompts you make with Intentora are yours.
+
+[NOTICE.md](NOTICE.md) has the exact terms. Version 0.0.3 and earlier were released under the MIT License.

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.4",
   "description": "Sketch websites, attach behavior intent to every element, and generate page-by-page build prompts for AI coding tools.",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "vite",

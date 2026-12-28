@@ -27,6 +27,10 @@ Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before y
 - Include a screenshot for visual changes, in both English and Arabic when layout is affected.
 - Add or update tests for model, store and prompt changes.
 
+## License of contributions
+
+By contributing you agree that your work is licensed under the project's license, [AGPL-3.0](LICENSE), with the additional terms in [NOTICE.md](NOTICE.md).
+
 ## Code of conduct
 
 Be respectful and constructive. Harassment or discrimination of any kind is not tolerated.

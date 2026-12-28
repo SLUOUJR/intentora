@@ -80,7 +80,7 @@ e2e/            Playwright tests, run against a production build with a temporar
 
 ### Canvas library
 
-Konva (MIT) was chosen over the tldraw SDK because tldraw requires a license key in production (the free hobby license is non-commercial and shows a watermark), which conflicts with an MIT project anyone can self-host. Konva also lets the element data model stay entirely ours.
+Konva (MIT) was chosen over the tldraw SDK because tldraw requires a license key in production (the free hobby license is non-commercial and shows a watermark), which conflicts with an open-source project anyone can self-host. Konva also lets the element data model stay entirely ours.
 
 ## AI layer
 

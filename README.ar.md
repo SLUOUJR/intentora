@@ -5,7 +5,7 @@
 **ارسم الموقع. احفظ النيّة. ولّد البرومت.**
 
 [![CI](https://github.com/SLUOUJR/intentora/actions/workflows/ci.yml/badge.svg)](https://github.com/SLUOUJR/intentora/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.0.4-informational.svg)](CHANGELOG.md)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-339933.svg)](https://nodejs.org/)
 
@@ -165,6 +165,12 @@ cd intentora
 
 ## الرخصة
 
-[MIT](LICENSE)
+حقوق النشر (C) 2026 ‏SLUOUJR. ‏Intentora مرخّص بموجب [رخصة أفيرو العمومية GNU AGPL الإصدار 3.0](LICENSE).
+
+- يحق لك استخدامه ودراسته وتعديله ومشاركته. وإذا وزّعت نسخة معدّلة أو أتحت استخدامها عبر الشبكة، فعليك أن توفّر لمستخدميها كودها المصدري بالرخصة نفسها، وأن تُبقي إشعارات الحقوق.
+- لا تشمل الرخصة استخدام اسم Intentora وشعاره في النسخ المعدّلة.
+- المواقع والبرومتات التي تصنعها بـ Intentora ملك لك.
+
+الشروط الدقيقة بالإنجليزية في [NOTICE.md](NOTICE.md). وقد صدر الإصدار 0.0.3 وما قبله برخصة MIT.
 
 </div>
