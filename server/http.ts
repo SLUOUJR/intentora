@@ -66,6 +66,22 @@ export function isSecureRequest(request: IncomingMessage): boolean {
   return proto?.trim() === 'https' || ('encrypted' in request.socket && request.socket.encrypted === true);
 }
 
-export function clientAddress(request: IncomingMessage): string {
-  return request.socket.remoteAddress ?? 'unknown';
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const PROXY_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'forwarded', 'via'];
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
+// Behind a proxy every visitor shares the proxy's address, which would also share
+// their rate limits. The last forwarded entry is the one the proxy itself added.
+export function clientAddress(request: IncomingMessage, trustProxy: boolean): string {
+  const forwarded = trustProxy ? request.headers['x-forwarded-for'] : undefined;
+  const chain = Array.isArray(forwarded) ? forwarded.join(',') : forwarded;
+  return chain?.split(',').at(-1)?.trim().slice(0, 64) || (request.socket.remoteAddress ?? 'unknown');
+}
+
+// True only for a browser on this computer. A proxy adds forwarding headers, and a
+// site that rebinds its own domain to this address still sends its own name as Host.
+export function isLocalRequest(request: IncomingMessage): boolean {
+  const { headers } = request;
+  if (PROXY_HEADERS.some((name) => headers[name] !== undefined)) return false;
+  return LOOPBACK.has(request.socket.remoteAddress ?? '') && LOCAL_HOST.test(headers.host ?? '');
 }

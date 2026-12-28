@@ -105,6 +105,8 @@ export function createPage(name: string, path: string): Page {
     purpose: '',
     canvasHeight: { desktop: 1600, mobile: 844 },
     mobileLayout: 'auto',
+    seo: { title: '', description: '' },
+    sketch: { desktop: [], mobile: [] },
     elements: [],
   };
 }

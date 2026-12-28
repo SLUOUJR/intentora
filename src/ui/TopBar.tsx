@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { isConfigured, useAiSettings } from '../ai/settings';
 import { useAuth } from '../api/auth';
-import { LOCALES, nextLocale, useLocaleStore, useT } from '../i18n';
+import { LOCALES, nextLocale, useLocaleStore, useT, type MessageKey } from '../i18n';
 import type { Viewport } from '../model/schema';
 import { downloadText, projectFileName, serializeProject } from '../persistence/projectFile';
 import type { SaveStatus } from '../persistence/useAutosave';
@@ -76,6 +76,8 @@ function AiButton() {
   );
 }
 
+const SAVE_LABEL: Record<SaveStatus, MessageKey> = { saved: 'topbar.saved', saving: 'topbar.saving', error: 'topbar.saveFailed', full: 'topbar.storageFull' };
+
 export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compact: boolean }) {
   const t = useT();
   const projectName = useEditor((state) => state.project.name);
@@ -93,7 +95,8 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
     downloadText(projectFileName(project), serializeProject(project), 'application/json');
   };
 
-  const saveLabel = saveStatus === 'saving' ? t('topbar.saving') : saveStatus === 'error' ? t('topbar.saveFailed') : t('topbar.saved');
+  const saveLabel = t(SAVE_LABEL[saveStatus]);
+  const unsaved = saveStatus === 'error' || saveStatus === 'full';
 
   return (
     <header className="glass z-40 flex h-14 shrink-0 items-center gap-3 px-3 max-md:gap-2 max-md:before:hidden md:rounded-[20px]">
@@ -119,14 +122,14 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
           </span>
         </nav>
         <span
-          className={`flex shrink-0 items-center gap-1.5 text-xs ${saveStatus === 'error' ? 'text-red-400' : 'text-ink-500'}`}
+          className={`flex shrink-0 items-center gap-1.5 text-xs ${unsaved ? 'text-red-400' : 'text-ink-500'}`}
           aria-live="polite"
           title={saveLabel}
           data-testid="save-status"
           data-status={saveStatus}
         >
-          <span className={`size-1.5 rounded-full ${saveStatus === 'saving' ? 'animate-pulse bg-signal' : saveStatus === 'error' ? 'bg-red-500' : 'bg-emerald-500'}`} />
-          <span className="hidden xl:inline">{saveLabel}</span>
+          <span className={`size-1.5 rounded-full ${saveStatus === 'saving' ? 'animate-pulse bg-signal' : unsaved ? 'bg-red-500' : 'bg-emerald-500'}`} />
+          <span className={saveStatus === 'full' ? undefined : 'hidden xl:inline'}>{saveLabel}</span>
         </span>
       </div>
 
@@ -223,7 +226,7 @@ export function TopBar({ saveStatus, compact }: { saveStatus: SaveStatus; compac
               onClick={() => open('whatsNew')}
               badge={<span className="font-mono text-xs text-ink-500">v{__APP_VERSION__}</span>}
             />
-            <MenuItem icon={icons.key} label={t('account.changePassword')} onClick={() => open('password')} />
+            <MenuItem icon={icons.key} label={t('account.title')} onClick={() => navigate({ name: 'account' })} />
             <MenuItem icon={icons.logout} label={t('account.signOut')} onClick={() => void logOut()} testId="sign-out" />
           </ul>
         </Sheet>

@@ -1,4 +1,4 @@
-export const PROMPT_TARGETS = ['claudeCode', 'cursor', 'v0', 'lovable'] as const;
+export const PROMPT_TARGETS = ['claudeCode', 'codex', 'cursor', 'v0', 'lovable'] as const;
 export type PromptTarget = (typeof PROMPT_TARGETS)[number];
 
 export interface TargetProfile {
@@ -29,6 +29,22 @@ export const TARGET_PROFILES: Record<PromptTarget, TargetProfile> = {
       'Keep components small and named after what they are in this spec.',
     ],
     closing: ['When done, report which checklist items you verified and anything you could not implement as specified.'],
+  },
+  codex: {
+    label: 'Codex',
+    intro: (name) =>
+      `Implement the website “${name}” in this repository from the specification below, exported from an Intentora sketch. Layout and behavior in it are requirements.`,
+    stack: [
+      'Follow the framework, package manager and conventions already in the repository. In an empty one, use Vite + React + TypeScript with Tailwind CSS.',
+      'Define the design tokens once as CSS custom properties and use them everywhere.',
+      'Prefer CSS transitions for motion and avoid new dependencies unless a behavior needs one.',
+    ],
+    workflow: [
+      'Work through the pages in the order listed, starting with the parts they share.',
+      'Keep going until every page and behavior is implemented; do not stop at a plan or leave stubs.',
+      'Run the type check, lint and build before finishing, and fix what they report.',
+    ],
+    closing: ['Finish with the commands you ran, their results, and any checklist item that is not met.'],
   },
   cursor: {
     label: 'Cursor',

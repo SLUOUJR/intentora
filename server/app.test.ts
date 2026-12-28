@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSampleProject } from '../src/model/sample';
 import { createApp } from './app';
 import { openDatabase, type Database } from './db';
+import { Vault } from './vault';
 
 let server: Server;
 let base: string;
@@ -14,7 +15,7 @@ let db: Database;
 
 beforeEach(async () => {
   db = openDatabase(null);
-  const handle = createApp({ db, staticDir: null, log: () => undefined });
+  const handle = createApp({ db, staticDir: null, vault: new Vault(randomBytes(32)), log: () => undefined });
   server = createServer((request, response) => void handle(request, response));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -46,7 +47,7 @@ async function setUp(): Promise<string> {
 
 describe('auth', () => {
   it('asks for setup until the first account exists, then closes setup', async () => {
-    expect(await (await call('/api/auth/state')).json()).toEqual({ setupRequired: true, user: null });
+    expect(await (await call('/api/auth/state')).json()).toEqual({ setupRequired: true, setupCodeRequired: false, signup: 'invite', user: null });
     const cookie = await setUp();
     expect(await (await call('/api/auth/state', { cookie })).json()).toMatchObject({ setupRequired: false, user: { username: 'sluoujr' } });
     const again = await call('/api/auth/setup', { method: 'POST', body: { username: 'intruder', password: 'another long password' } });

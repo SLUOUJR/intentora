@@ -47,6 +47,8 @@ export const SITE_RUNTIME = String.raw`(function () {
     var page = pages.find(function (candidate) { return candidate.dataset.route === wanted; }) || pages[0];
     pages.forEach(function (candidate) { candidate.hidden = candidate !== page; });
     doc.title = page.dataset.title;
+    var about = doc.querySelector('meta[name=description]');
+    if (about) about.content = page.dataset.description;
     doc.querySelectorAll('.menu-open').forEach(function (el) { setMenu(el, false); });
     scrollTo(0, 0);
     preparePage(page);
@@ -135,7 +137,8 @@ export const SITE_RUNTIME = String.raw`(function () {
   function act(el) {
     var target = byId(el.dataset.to);
     switch (el.dataset.act) {
-      case 'route': location.hash = '#' + el.dataset.href; break;
+      // An address that is not a route is the file of another page.
+      case 'route': if (el.dataset.href.charAt(0) === '/') location.hash = '#' + el.dataset.href; else location.href = el.dataset.href; break;
       case 'modal': if (target && !target.open) target.showModal(); break;
       case 'toggle': if (target) toggle(target, el); else el.setAttribute('aria-pressed', String(el.getAttribute('aria-pressed') !== 'true')); break;
       case 'submit': submit(el); break;

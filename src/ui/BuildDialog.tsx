@@ -4,8 +4,10 @@ import { isConfigured, useAiSettings } from '../ai/settings';
 import { buildSite } from '../ai/tasks';
 import { useAiTask } from '../ai/useAiTask';
 import { useT } from '../i18n';
-import { downloadText, fileSlug } from '../persistence/projectFile';
-import { compileSite } from '../site/compile';
+import { downloadBlob, downloadText, fileSlug } from '../persistence/projectFile';
+import { compileSite, compileSiteFiles } from '../site/compile';
+import { zipFiles } from '../site/zip';
+import { encodeSketches } from '../sketch/picture';
 import { useEditor } from '../store/projectStore';
 import { useUi } from '../store/uiStore';
 import { copyText } from './clipboard';
@@ -90,7 +92,10 @@ export function BuildDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     const current = useAiSettings.getState().settings;
-    const built = await task.run((signal) => buildSite(current, useEditor.getState().project, signal));
+    const built = await task.run(async (signal) => {
+      const design = useEditor.getState().project;
+      return buildSite(current, design, await encodeSketches(design), signal);
+    });
     if (built) {
       setBuild({ html: built, model: `${PROVIDERS[current.providerId].label} · ${current.model}` });
       setView('preview');
@@ -219,6 +224,12 @@ export function BuildDialog({ onClose }: { onClose: () => void }) {
               {copied ? icons.check : icons.copy}
               {copied ? t('prompt.copied') : t('build.copy')}
             </Button>
+            {isLive && (
+              <Button variant="outline" onClick={() => downloadBlob(`${fileSlug(project.name)}.zip`, zipFiles(compileSiteFiles(project)))} testId="site-export-files">
+                {icons.file}
+                {t('site.exportFiles')}
+              </Button>
+            )}
             <Button variant="primary" onClick={() => downloadText(`${fileSlug(project.name)}.html`, html, 'text/html')} testId="site-export">
               {icons.download}
               {t('site.export')}

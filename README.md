@@ -3,11 +3,11 @@
 **Sketch the site. Capture the intent. Ship the prompt.**
 
 [![CI](https://github.com/SLUOUJR/intentora/actions/workflows/ci.yml/badge.svg)](https://github.com/SLUOUJR/intentora/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.0.3-informational.svg)](CHANGELOG.md)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.0.4-informational.svg)](CHANGELOG.md)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-339933.svg)](https://nodejs.org/)
 
-Intentora is an open-source web app for planning websites visually. You sketch each page freely, attach *behavior intent* to every element (when it appears, how it moves, what happens on hover and click, its empty, loading and error states), lay out desktop and mobile versions of the same page, and Intentora turns it into a detailed, page-by-page build prompt for AI coding tools such as Claude Code, Cursor, v0 and Lovable.
+Intentora is an open-source web app for planning websites visually. You sketch each page freely, attach *behavior intent* to every element (when it appears, how it moves, what happens on hover and click, its empty, loading and error states), lay out desktop and mobile versions of the same page, and Intentora turns it into a detailed, page-by-page build prompt for AI coding tools such as Claude Code, Codex, Cursor, v0 and Lovable.
 
 Arabic and right-to-left layouts are supported from the start, both in the interface and in the generated prompts.
 
@@ -44,13 +44,14 @@ It is built for designers who hand work to AI builders, for developers who want 
 1. **Sketch** each page on a free canvas, or start from the section library or a description to Ora, the built-in assistant.
 2. **Describe behavior** on every element: how it enters, how it moves, what hover and click do, and what it shows when empty, loading or failing.
 3. **Check** the design with the spec check, which lists the gaps a builder would otherwise guess at, and play it with the live preview.
-4. **Generate** a prompt tailored to Claude Code, Cursor, v0 or Lovable, or run the design as a real site and export it as one HTML file. After later edits, a change prompt carries only what changed.
+4. **Generate** a prompt tailored to Claude Code, Codex, Cursor, v0 or Lovable, or run the design as a real site and export it as one HTML file. After later edits, a change prompt carries only what changed.
 
 ## Features
 
 ### Design
 
 - **Free sketching with smart conversion**: draw rectangles, circles, text, images and lines, type straight on the canvas, line things up with guides, add gradients and shadows, then accept a suggested component (navbar, hero, button, input, card, footer and more) or pick one from 14 component types.
+- **Pen**: draw on the page by mouse, finger or stylus, with notes, an eraser and colors. Circles, arrows and typed notes are read into the prompt. Handwriting is read only by a connected model that accepts pictures.
 - **Section library**: ten ready sections with desktop and mobile layouts and their behavior written, plus your own saved sections.
 - **Design tokens**: a project palette, fonts and radius, applied on the canvas and emitted as CSS variables in the prompt.
 - **Palettes and mirroring**: build a palette from one color or an image with text held to 4.5:1 contrast, and flip the whole site between LTR and RTL.
@@ -74,10 +75,10 @@ It is built for designers who hand work to AI builders, for developers who want 
 
 ### Output
 
-- **Prompts tailored per tool**: Claude Code, Cursor, v0 and Lovable each get a structure that suits how they work.
+- **Prompts tailored per tool**: Claude Code, Codex, Cursor, v0 and Lovable each get a structure that suits how they work.
 - **Change prompts**: Intentora keeps a version each time you copy the full prompt. Edit the design later and get a prompt with only what changed, so the builder updates the site instead of regenerating it.
 - **Navigation flow**: page-to-page links become a Mermaid flowchart inside the prompt.
-- **Run the site**: the design runs as a real site at desktop, tablet and phone sizes and exports as one HTML file, with no AI. Forms validate and show a result but do not deliver messages.
+- **Run the site**: the design runs as a real site at desktop, tablet and phone sizes and exports as one HTML file or a zip of separate pages for any static host, with no AI. Each page can have its own search title and description. Forms validate and show a result but do not deliver messages.
 
 ### Optional AI
 
@@ -129,7 +130,7 @@ cd intentora
 
 On Windows, use `start.cmd` and `stop.cmd`.
 
-The first visit asks you to create the owner account, so open it yourself before sharing the address. A project saved in the browser by an earlier version is copied to your account the first time you sign in from that browser.
+The first visit asks you to create the owner account, so open it yourself before sharing the address. From another device it also asks for the setup code, which is in the server window or in `.intentora.log`. A project saved in the browser by an earlier version is copied to your account the first time you sign in from that browser.
 
 ### Data and configuration
 
@@ -140,10 +141,12 @@ Accounts and projects live in `data/intentora.db`. To back up, stop the server a
 | `PORT` | `5173` | Port to listen on |
 | `HOST` | `127.0.0.1` | Interface to listen on |
 | `INTENTORA_DATA_DIR` | `data` | Folder that holds the database |
+| `INTENTORA_TRUST_PROXY` | off | Set to `1` behind your own proxy, so sign-in limits count each visitor instead of the proxy |
+| `INTENTORA_SECRET_KEY` | `data/secret.key` | 32 random bytes in base64 that encrypt two-step sign-in secrets. Without it, a key file is created |
 
 The server listens on this computer only. To use it from a phone, put a private proxy in front of it, such as `tailscale serve`, rather than opening it to the whole network. It speaks plain HTTP, so anything beyond a trusted, encrypted network needs an HTTPS proxy.
 
-Forgot the password? Run `npm run reset-password` on the computer that runs Intentora, after it has been started at least once.
+Forgot the password? Run `npm run reset-password` on the computer that runs Intentora, after it has been started at least once. It resets the owner's password and turns off two-step sign-in.
 
 ### Keyboard shortcuts
 
@@ -174,7 +177,10 @@ AI features are off until you open **AI** in the top bar and choose a provider, 
 ## Security and privacy
 
 - The server listens on `127.0.0.1` by default. Reaching it from other devices is an explicit choice, and anything beyond a trusted, encrypted network needs an HTTPS proxy.
-- Passwords are hashed with scrypt, and sessions use HttpOnly, SameSite=Strict cookies.
+- Passwords are hashed with scrypt, easily guessed ones are refused, and sessions use HttpOnly, SameSite=Strict cookies.
+- Two-step sign-in works with any authenticator app. The Account page lists every signed-in device and recent sign-ins, and can sign devices out.
+- An installation has one owner, and nobody can claim it from another device without the setup code.
+- Release archives built from 0.0.4 on carry a record signed by GitHub, so an altered copy can be told apart from the original. [SECURITY.md](SECURITY.md) explains how to check one and how to report a vulnerability.
 - AI keys stay in the browser and are never sent to the Intentora server or written into projects or exports.
 - Sites built with AI are previewed in a sandboxed frame with no network access, and behavior suggestions and reviews from a model are validated against a schema before use.
 - Projects stay in your own database. The only outside request the editor makes on its own is to Google Fonts for the fonts you choose.
@@ -195,7 +201,7 @@ Stack: Vite, React, TypeScript, Konva, Zustand, zod, Tailwind CSS, and a small N
 
 ## Project status
 
-Intentora is in early, active development. The current version is **0.0.3** (2026-12-22); versions 0.0.1 and 0.0.2 shipped on 2026-12-21. Every change is recorded in the [changelog](CHANGELOG.md) following Keep a Changelog and Semantic Versioning.
+Intentora is in early, active development. The current version is **0.0.4** (2026-12-27). Version 0.0.3 shipped on 2026-12-22, and versions 0.0.1 and 0.0.2 shipped on 2026-12-21. Every change is recorded in the [changelog](CHANGELOG.md) following Keep a Changelog and Semantic Versioning.
 
 Every push and pull request runs the [CI workflow](.github/workflows/ci.yml): linting, type checking, unit and API tests, a production build and end-to-end tests in Chromium.
 
@@ -213,4 +219,10 @@ Contributions are welcome: bug reports with steps to reproduce, prompt-profile i
 
 ## License
 
-[MIT](LICENSE)
+Copyright (C) 2026 SLUOUJR. Intentora is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+
+- You may use, study, change and share it. If you distribute a modified version, or let others use one over a network, you must offer them its source code under the same license and keep the copyright notices.
+- The Intentora name and logo are not licensed for modified versions.
+- Sites and prompts you make with Intentora are yours.
+
+[NOTICE.md](NOTICE.md) has the exact terms. Version 0.0.3 and earlier were released under the MIT License.

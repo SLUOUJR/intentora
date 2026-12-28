@@ -148,6 +148,24 @@ export const designTokensSchema = z.object({
   radius: z.number().int().min(0).max(64),
 });
 
+// Drawn over the page to explain it to whoever builds the site; never part of the site.
+const inkBase = { id, color: hexColor };
+export const inkStrokeSchema = z.object({
+  ...inkBase,
+  kind: z.literal('stroke'),
+  width: z.number().min(0.5).max(200),
+  // x and y in turn, in page pixels.
+  points: z
+    .array(z.number().min(-20_000).max(20_000))
+    .min(2)
+    .max(8000)
+    .refine((points) => points.length % 2 === 0),
+});
+export const inkNoteSchema = z.object({ ...inkBase, kind: z.literal('note'), x: z.number(), y: z.number(), size: z.number().min(6).max(200), text: z.string().min(1).max(500) });
+export const inkSchema = z.discriminatedUnion('kind', [inkStrokeSchema, inkNoteSchema]);
+export const MAX_INK_PER_SKETCH = 3000;
+const inkListSchema = z.array(inkSchema).max(MAX_INK_PER_SKETCH);
+
 export const pageSchema = z.object({
   id,
   name: shortText.min(1),
@@ -160,6 +178,9 @@ export const pageSchema = z.object({
   // 'auto' rebuilds the mobile frames from desktop on every edit; the first edit
   // on the mobile canvas turns it into 'custom'. Older files were laid out by hand.
   mobileLayout: z.enum(MOBILE_LAYOUTS).default('custom'),
+  // What search engines and shared links show. Empty falls back to the page name and site description.
+  seo: z.object({ title: shortText, description: z.string().max(320) }).default({ title: '', description: '' }),
+  sketch: z.object({ desktop: inkListSchema, mobile: inkListSchema }).default({ desktop: [], mobile: [] }),
   elements: z.array(elementSchema).max(2000),
 });
 
@@ -189,6 +210,9 @@ export type CanvasElement = z.infer<typeof elementSchema>;
 export type ShapeKind = (typeof SHAPE_KINDS)[number];
 export type ComponentType = (typeof COMPONENT_TYPES)[number];
 export type DesignTokens = z.infer<typeof designTokensSchema>;
+export type InkStroke = z.infer<typeof inkStrokeSchema>;
+export type InkNote = z.infer<typeof inkNoteSchema>;
+export type Ink = z.infer<typeof inkSchema>;
 export type Page = z.infer<typeof pageSchema>;
 export type Project = z.infer<typeof projectSchema>;
 export type AppearTrigger = (typeof APPEAR_TRIGGERS)[number];

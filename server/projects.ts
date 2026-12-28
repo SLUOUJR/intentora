@@ -2,8 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { projectSchema, type Project } from '../src/model/schema.js';
 import type { Database } from './db.js';
 import { HttpError } from './http.js';
-
-export const MAX_PROJECTS_PER_USER = 500;
+import { assertStorage, currentPlan } from './plans.js';
 
 export interface ProjectSummary {
   id: string;
@@ -75,18 +74,23 @@ export function getProject(db: Database, userId: string, id: string): Project {
 
 export function createProject(db: Database, userId: string, input: Project, now = new Date()): Project {
   const count = db.prepare('SELECT COUNT(*) AS count FROM projects WHERE user_id = ?').get(userId) as { count: number };
-  if (count.count >= MAX_PROJECTS_PER_USER) throw new HttpError(409, 'tooManyProjects');
+  if (count.count >= currentPlan(db, userId).limits.projects) throw new HttpError(409, 'tooManyProjects');
   const stamp = now.toISOString();
   // The server owns project ids so an imported file can never overwrite another project.
   const project: Project = { ...input, id: randomUUID(), updatedAt: stamp };
-  db.prepare('INSERT INTO projects (id, user_id, name, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(project.id, userId, project.name, JSON.stringify(project), stamp, stamp);
+  const text = JSON.stringify(project);
+  assertStorage(db, userId, text);
+  db.prepare('INSERT INTO projects (id, user_id, name, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(project.id, userId, project.name, text, stamp, stamp);
   return project;
 }
 
 export function saveProject(db: Database, userId: string, id: string, input: Project, now = new Date()): Project {
+  const stored = db.prepare('SELECT octet_length(data) AS size FROM projects WHERE id = ? AND user_id = ?').get(id, userId) as { size: number } | undefined;
+  if (!stored) throw new HttpError(404, 'notFound');
   const project: Project = { ...input, id, updatedAt: now.toISOString() };
-  const result = db.prepare('UPDATE projects SET name = ?, data = ?, updated_at = ? WHERE id = ? AND user_id = ?').run(project.name, JSON.stringify(project), project.updatedAt, id, userId);
-  if (result.changes === 0) throw new HttpError(404, 'notFound');
+  const text = JSON.stringify(project);
+  assertStorage(db, userId, text, stored.size);
+  db.prepare('UPDATE projects SET name = ?, data = ?, updated_at = ? WHERE id = ? AND user_id = ?').run(project.name, text, project.updatedAt, id, userId);
   return project;
 }
 

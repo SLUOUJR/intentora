@@ -5,10 +5,10 @@ import { useCompactLayout } from '../useCompactLayout';
 import { markTourDone } from './flags';
 import { placeCallout, type Box, type Side } from './placement';
 
-type StepId = 'welcome' | 'tools' | 'canvas' | 'pages' | 'layers' | 'inspector' | 'viewport' | 'check' | 'ai' | 'generate' | 'build' | 'more' | 'mobileNav';
+type StepId = 'welcome' | 'tools' | 'pen' | 'canvas' | 'pages' | 'layers' | 'inspector' | 'viewport' | 'check' | 'ai' | 'generate' | 'build' | 'more' | 'mobileNav';
 
-const DESKTOP_STEPS: StepId[] = ['welcome', 'tools', 'canvas', 'pages', 'layers', 'inspector', 'viewport', 'check', 'ai', 'generate', 'build'];
-const COMPACT_STEPS: StepId[] = ['welcome', 'tools', 'canvas', 'mobileNav', 'viewport', 'generate', 'build', 'more'];
+const DESKTOP_STEPS: StepId[] = ['welcome', 'tools', 'pen', 'canvas', 'pages', 'layers', 'inspector', 'viewport', 'check', 'ai', 'generate', 'build'];
+const COMPACT_STEPS: StepId[] = ['welcome', 'tools', 'pen', 'canvas', 'mobileNav', 'viewport', 'generate', 'build', 'more'];
 
 const PAD = 6;
 const CALLOUT_WIDTH = 320;

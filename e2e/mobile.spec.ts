@@ -29,6 +29,7 @@ test.describe('desktop onboarding', () => {
     await page.getByTestId('account-menu').click();
     await page.getByTestId('version').click();
     await expect(page.getByTestId('whats-new')).toContainText(`What’s new in v${appVersion}`);
+    await expect(page.getByTestId('source-link')).toHaveAttribute('href', 'https://github.com/SLUOUJR/intentora');
     await page.getByTestId('whats-new-close').click();
     await expect(page.getByTestId('whats-new')).toBeHidden();
   });

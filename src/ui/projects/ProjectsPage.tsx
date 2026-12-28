@@ -11,6 +11,7 @@ import { useSettings } from '../../settings/store';
 import { navigate } from '../../router';
 import { Button } from '../controls';
 import { icons } from '../icons';
+import { limitKey } from '../auth/errors';
 import { AccountMenu } from '../shell/AccountMenu';
 import { Brand } from '../shell/Brand';
 import { importLocalProject } from './localImport';
@@ -109,7 +110,7 @@ export function ProjectsPage() {
   const fail = useCallback(
     (error: unknown) => {
       if (error instanceof ApiError && error.code === 'unauthorized') expire();
-      else setNotice({ tone: 'error', text: t('projects.actionFailed') });
+      else setNotice({ tone: 'error', text: t(limitKey(error) ?? 'projects.actionFailed') });
     },
     [expire, t],
   );

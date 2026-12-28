@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 
 const TTL_MS = 60 * 60 * 1000;
 const PER_USER = 5;
+// Previews sit in memory, so many accounts together must not fill it.
+const MAX_TOTAL_CHARACTERS = 128 * 1024 * 1024;
 // Uploaded images are embedded in the page, so this follows the project size limit.
 export const MAX_PREVIEW_BYTES = 12 * 1024 * 1024;
 
@@ -23,6 +25,13 @@ export class PreviewStore {
     const mine = [...this.previews.entries()].filter(([, preview]) => preview.userId === userId);
     for (const [id] of mine.slice(0, Math.max(0, mine.length - PER_USER + 1))) this.previews.delete(id);
     const id = randomBytes(18).toString('base64url');
+    let total = html.length;
+    for (const preview of this.previews.values()) total += preview.html.length;
+    for (const [oldest, preview] of this.previews) {
+      if (total <= MAX_TOTAL_CHARACTERS) break;
+      total -= preview.html.length;
+      this.previews.delete(oldest);
+    }
     this.previews.set(id, { userId, html, expiresAt: this.now() + TTL_MS });
     return id;
   }

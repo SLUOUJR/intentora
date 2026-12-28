@@ -1,6 +1,30 @@
-export type ApiErrorCode = 'unauthorized' | 'invalidLogin' | 'invalidCredentials' | 'alreadySetUp' | 'rateLimited' | 'invalidProject' | 'notFound' | 'tooLarge' | 'tooManyProjects' | 'tooManyBlocks' | 'network' | 'server';
+const SERVER_CODES = [
+  'unauthorized',
+  'invalidLogin',
+  'invalidCredentials',
+  'weakPassword',
+  'codeRequired',
+  'invalidCode',
+  'suspended',
+  'signupClosed',
+  'usernameTaken',
+  'linkExpired',
+  'setupCode',
+  'alreadySetUp',
+  'rateLimited',
+  'busy',
+  'forbidden',
+  'invalidProject',
+  'invalidPlan',
+  'notFound',
+  'tooLarge',
+  'tooManyProjects',
+  'tooManyBlocks',
+  'tooManyInvites',
+  'storageFull',
+] as const;
 
-const KNOWN: readonly string[] = ['unauthorized', 'invalidLogin', 'invalidCredentials', 'alreadySetUp', 'rateLimited', 'invalidProject', 'notFound', 'tooLarge', 'tooManyProjects', 'tooManyBlocks'];
+export type ApiErrorCode = (typeof SERVER_CODES)[number] | 'network' | 'server';
 
 export class ApiError extends Error {
   constructor(
@@ -29,8 +53,7 @@ export async function api<T>(path: string, { method = 'GET', body, signal, keepa
   }
   const payload = (await response.json().catch(() => null)) as { error?: unknown } | null;
   if (!response.ok) {
-    const code = typeof payload?.error === 'string' && KNOWN.includes(payload.error) ? (payload.error as ApiErrorCode) : 'server';
-    throw new ApiError(code, response.status);
+    throw new ApiError(SERVER_CODES.find((code) => code === payload?.error) ?? 'server', response.status);
   }
   return payload as T;
 }

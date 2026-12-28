@@ -285,7 +285,7 @@ class ActionRunner {
   }
 
   private setBehavior(action: Extract<AssistantAction, { type: 'setBehavior' }>, done: (name?: string, count?: number) => ActionResult): ActionResult {
-    const elements = resolveTarget(this.page, action.target, this.selectedIds);
+    const elements = resolveTarget((action.page ? this.findPage(action.page) : undefined) ?? this.page, action.target, this.selectedIds);
     for (const { behavior } of elements) {
       if (action.appear) behavior.appear.trigger = action.appear;
       if (action.delayMs !== undefined) behavior.appear.delayMs = action.delayMs;

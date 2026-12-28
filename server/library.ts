@@ -3,8 +3,8 @@ import { settingsSchema, type Settings } from '../src/settings/schema.js';
 import { blockSchema, type SavedBlock } from '../src/studio/blockSchema.js';
 import type { Database } from './db.js';
 import { HttpError } from './http.js';
+import { assertStorage, currentPlan } from './plans.js';
 
-export const MAX_BLOCKS_PER_USER = 100;
 export const MAX_BLOCK_BYTES = 1024 * 1024;
 export const MAX_SETTINGS_BYTES = 64 * 1024;
 
@@ -32,9 +32,11 @@ export function createBlock(db: Database, userId: string, input: unknown): Saved
   const parsed = blockSchema.safeParse(input);
   if (!parsed.success) throw new HttpError(422, 'invalidBlock');
   const { count } = db.prepare('SELECT COUNT(*) AS count FROM library_blocks WHERE user_id = ?').get(userId) as { count: number };
-  if (count >= MAX_BLOCKS_PER_USER) throw new HttpError(409, 'tooManyBlocks');
+  if (count >= currentPlan(db, userId).limits.blocks) throw new HttpError(409, 'tooManyBlocks');
   const id = randomUUID();
-  db.prepare('INSERT INTO library_blocks (id, user_id, data, created_at) VALUES (?, ?, ?, ?)').run(id, userId, JSON.stringify(parsed.data), new Date().toISOString());
+  const text = JSON.stringify(parsed.data);
+  assertStorage(db, userId, text);
+  db.prepare('INSERT INTO library_blocks (id, user_id, data, created_at) VALUES (?, ?, ?, ?)').run(id, userId, text, new Date().toISOString());
   return { ...parsed.data, id };
 }
 

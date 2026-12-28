@@ -1,6 +1,8 @@
 import { useState, type SyntheticEvent, type ReactNode } from 'react';
-import { useAuth } from '../../api/auth';
+import { resetPassword, useAuth } from '../../api/auth';
+import { ApiError } from '../../api/http';
 import { LOCALES, nextLocale, useLocaleStore, useT, type MessageKey } from '../../i18n';
+import { navigate, tokenInLink } from '../../router';
 import { icons } from '../icons';
 import { errorKey } from './errors';
 import { HoloStack } from './HoloStack';
@@ -53,52 +55,110 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   );
 }
 
-export function AuthPage({ mode }: { mode: 'setup' | 'login' }) {
+type AuthMode = 'setup' | 'login' | 'signup' | 'reset';
+
+const COPY: Record<AuthMode, { title: MessageKey; body: MessageKey; submit: MessageKey }> = {
+  setup: { title: 'auth.setupTitle', body: 'auth.setupBody', submit: 'auth.submitSetup' },
+  login: { title: 'auth.loginTitle', body: 'auth.loginBody', submit: 'auth.submitLogin' },
+  signup: { title: 'auth.signupTitle', body: 'auth.signupBody', submit: 'auth.submitSetup' },
+  reset: { title: 'auth.resetTitle', body: 'auth.resetBody', submit: 'auth.submitReset' },
+};
+
+export function AuthPage({ mode, askSetupCode = false, canSignUp = false }: { mode: AuthMode; askSetupCode?: boolean; canSignUp?: boolean }) {
   const t = useT();
-  const setUp = useAuth((store) => store.setUp);
-  const logIn = useAuth((store) => store.logIn);
+  const { setUp, signUp, logIn } = useAuth.getState();
+  // Read once: signing up replaces the address, and the token must not stay in it.
+  const [linkToken] = useState(tokenInLink);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [setupCode, setSetupCode] = useState('');
+  const [askCode, setAskCode] = useState(false);
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
-  const setup = mode === 'setup';
+  const [resetDone, setResetDone] = useState(false);
+  const choosing = mode !== 'login';
+  const copy = COPY[mode];
+
+  const send = async () => {
+    if (mode === 'setup') await setUp(username.trim(), password, askSetupCode ? setupCode : undefined);
+    else if (mode === 'signup') {
+      await signUp(username.trim(), password, linkToken);
+      navigate({ name: 'projects' }, { replace: true });
+    } else if (mode === 'reset') {
+      await resetPassword(linkToken ?? '', password);
+      setResetDone(true);
+    } else await logIn(username.trim(), password, askCode ? code : undefined);
+  };
 
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
     if (busy) return;
-    if (setup && password !== confirm) {
+    if (choosing && password !== confirm) {
       setError('auth.mismatch');
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await (setup ? setUp(username.trim(), password) : logIn(username.trim(), password));
+      await send();
     } catch (caught) {
-      setError(errorKey(caught));
+      if (!askCode && caught instanceof ApiError && caught.code === 'codeRequired') setAskCode(true);
+      else setError(errorKey(caught));
+    } finally {
       setBusy(false);
     }
   };
 
+  const switchTo = (name: 'join' | 'projects') => (
+    <button type="button" onClick={() => navigate({ name })} className="mt-4 text-sm text-ink-300 underline-offset-4 hover:text-ink-100 hover:underline" data-testid={name === 'join' ? 'to-signup' : 'to-login'}>
+      {t(name === 'join' ? 'auth.toSignup' : 'auth.toLogin')}
+    </button>
+  );
+
+  if (resetDone) {
+    return (
+      <AuthLayout>
+        <div className="glass w-full max-w-[25rem] rounded-[28px] p-8" data-testid="reset-done">
+          <h1 className="text-lg font-semibold">{t('auth.resetDone')}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-ink-400">{t('auth.resetDoneBody')}</p>
+          {switchTo('projects')}
+        </div>
+      </AuthLayout>
+    );
+  }
+
   return (
     <AuthLayout>
-      <form onSubmit={(event) => void submit(event)} className="glass w-full max-w-[25rem] rounded-[28px] p-7 sm:p-9" data-testid={setup ? 'setup-form' : 'login-form'} noValidate>
+      <form onSubmit={(event) => void submit(event)} className="glass w-full max-w-[25rem] rounded-[28px] p-7 sm:p-9" data-testid={`${mode}-form`} noValidate>
         <div className="mb-7">
-          <h1 className="text-2xl font-medium">{t(setup ? 'auth.setupTitle' : 'auth.loginTitle')}</h1>
-          <p className="mt-2 text-sm leading-relaxed text-ink-300">{t(setup ? 'auth.setupBody' : 'auth.loginBody')}</p>
+          <h1 className="text-2xl font-medium">{t(copy.title)}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-ink-300">{t(copy.body)}</p>
         </div>
 
         <div className="flex flex-col gap-4">
-          <AuthField id="auth-username" label={t('auth.username')} hint={setup ? t('auth.usernameHint') : undefined}>
-            {(props) => <input {...props} className={inputClass} value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={32} dir="ltr" required name="username" autoFocus />}
+          {askSetupCode && (
+            <AuthField id="auth-setup-code" label={t('auth.setupCode')} hint={t('auth.setupCodeHint')}>
+              {(props) => <input {...props} className={`${inputClass} font-mono`} value={setupCode} onChange={(event) => setSetupCode(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={100} dir="ltr" required />}
+            </AuthField>
+          )}
+          {mode !== 'reset' && (
+            <AuthField id="auth-username" label={t('auth.username')} hint={choosing ? t('auth.usernameHint') : undefined}>
+              {(props) => <input {...props} className={inputClass} value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={32} dir="ltr" required name="username" autoFocus />}
+            </AuthField>
+          )}
+          <AuthField id="auth-password" label={t(mode === 'reset' ? 'auth.newPassword' : 'auth.password')} hint={choosing ? t('auth.passwordHint') : undefined}>
+            {(props) => <input {...props} className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={choosing ? 'new-password' : 'current-password'} maxLength={256} dir="ltr" required name="password" />}
           </AuthField>
-          <AuthField id="auth-password" label={t('auth.password')} hint={setup ? t('auth.passwordHint') : undefined}>
-            {(props) => <input {...props} className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={setup ? 'new-password' : 'current-password'} maxLength={256} dir="ltr" required name="password" />}
-          </AuthField>
-          {setup && (
+          {choosing && (
             <AuthField id="auth-confirm" label={t('auth.confirmPassword')}>
               {(props) => <input {...props} className={inputClass} type="password" value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="new-password" maxLength={256} dir="ltr" required name="confirm" />}
+            </AuthField>
+          )}
+          {askCode && (
+            <AuthField id="auth-code" label={t('auth.code')} hint={t('auth.codeHint')}>
+              {(props) => <input {...props} className={`${inputClass} font-mono tracking-widest`} value={code} onChange={(event) => setCode(event.target.value)} autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={40} dir="ltr" required autoFocus />}
             </AuthField>
           )}
         </div>
@@ -111,8 +171,10 @@ export function AuthPage({ mode }: { mode: 'setup' | 'login' }) {
 
         <button type="submit" disabled={busy} className="foil mt-7 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-semibold disabled:opacity-60" data-testid="auth-submit">
           {busy && <span className="size-3.5 animate-spin rounded-full border-2 border-ink-950/30 border-t-ink-950" aria-hidden="true" />}
-          {t(setup ? 'auth.submitSetup' : 'auth.submitLogin')}
+          {t(copy.submit)}
         </button>
+        {mode === 'login' && canSignUp && switchTo('join')}
+        {(mode === 'signup' || mode === 'reset') && switchTo('projects')}
         <p className="mt-5 flex items-center gap-1.5 text-xs text-ink-400">
           {icons.database}
           {t('auth.storage')}

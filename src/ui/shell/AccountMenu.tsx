@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../api/auth';
 import { LOCALES, nextLocale, useLocaleStore, useT } from '../../i18n';
+import { navigate } from '../../router';
 import { useUi } from '../../store/uiStore';
 import { icons } from '../icons';
 
@@ -53,7 +54,7 @@ export function AccountMenu() {
             <p className="truncate text-sm font-medium" dir="auto">
               {auth.user.username}
             </p>
-            <p className="text-xs text-ink-400">{t('account.local')}</p>
+            <p className="text-xs text-ink-400">{t(`role.${auth.user.role}`)}</p>
           </div>
           <div className="pt-1.5">
             <button type="button" role="menuitem" className={item} onClick={() => setLocale(nextLocale(locale))} data-testid="language-toggle">
@@ -79,13 +80,28 @@ export function AccountMenu() {
               className={item}
               onClick={() => {
                 setExpanded(false);
-                open('password');
+                navigate({ name: 'account' });
               }}
-              data-testid="change-password"
+              data-testid="open-account"
             >
               <span className="text-ink-400">{icons.key}</span>
-              {t('account.changePassword')}
+              {t('account.title')}
             </button>
+            {auth.user.role !== 'member' && (
+              <button
+                type="button"
+                role="menuitem"
+                className={item}
+                onClick={() => {
+                  setExpanded(false);
+                  navigate({ name: 'admin' });
+                }}
+                data-testid="open-admin"
+              >
+                <span className="text-ink-400">{icons.shield}</span>
+                {t('admin.title')}
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { suggestNext } from '../../ai/assistant/suggestions';
 import { isConfigured, useAiSettings } from '../../ai/settings';
 import { useLocaleStore, useT } from '../../i18n';
-import { useEditor } from '../../store/projectStore';
+import { isInkTool, useEditor } from '../../store/projectStore';
 import { useUi } from '../../store/uiStore';
 import { icons } from '../icons';
 import { assistantName, useAssistant, type ChatMessage } from './assistantStore';
@@ -207,6 +207,7 @@ export function Assistant() {
   const open = useAssistant((state) => state.open);
   const mood = useAssistant((state) => state.mood);
   const previewing = useUi((state) => state.previewing);
+  const drawing = useEditor((state) => isInkTool(state.tool));
   const { setOpen, clear } = useAssistant.getState();
 
   // Leaving the editor ends the conversation, so it never edits another project.
@@ -225,7 +226,7 @@ export function Assistant() {
       type="button"
       onClick={() => setOpen(true)}
       data-testid="assistant-open"
-      className="glass-strong !absolute start-4 bottom-4 z-20 flex items-center gap-2.5 rounded-full py-1.5 ps-1.5 pe-4 text-sm font-medium text-ink-100 max-md:start-3 max-md:bottom-20 max-md:pe-1.5"
+      className={`glass-strong !absolute start-4 bottom-4 z-20 flex items-center gap-2.5 rounded-full py-1.5 ps-1.5 pe-4 text-sm font-medium text-ink-100 max-md:start-3 max-md:pe-1.5 ${drawing ? 'max-md:bottom-28' : 'max-md:bottom-20'}`}
     >
       <Orb mood={mood} size={36} />
       <span className="max-md:sr-only">{t('assistant.open', { name: assistantName(locale) })}</span>
